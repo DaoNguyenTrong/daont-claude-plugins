@@ -217,13 +217,19 @@ awk 'tolower($0) ~ /^## +changelog[ \t\r]*$/ {f=1; next} f && /^## / {exit} f' <
 
 Ignore blank lines and HTML comments (`<!-- ... -->`). Every other line must match `- <Category>: <sentence>` (category in any case), or the whole section must be just `none` (any case, optional trailing period). Anything else, or no section at all, puts the PR/MR on the list of PRs/MRs with no usable Changelog section.
 
-**6. Assemble the draft.** Group by category in the order above; inside a category keep merge order (oldest first). Merge entries that say the same thing and list every reference: `(!12, !15)`. Normalize the wording — English, present tense for `Added` and past tense for `Changed`/`Removed`, `Fixed` written as the bug being gone, no first person, one sentence of about 20 words — and end each entry with its reference: `(!N)` when `{{prCli}}` is `glab`, `(#N)` when it is `gh`. Also fold in whatever is under `## [Unreleased]` from the old workflow (those entries have no reference) and leave `[Unreleased]` empty.
+**6. Assemble the draft.** Group by category in the order above; inside a category keep merge order (oldest first). Merge entries that say the same thing and list every reference: `([!12](https://gitlab.com/g/p/-/merge_requests/12), [!15](https://gitlab.com/g/p/-/merge_requests/15))`. Normalize the wording — English, with one project house style (not part of Keep a Changelog): present tense for `Added` and past tense for `Changed`/`Removed`, `Fixed` written as the bug being gone, no first person, one sentence of about 20 words — and end each entry with its reference as a clickable Markdown link, labelled `!N` when `{{prCli}}` is `glab` and `#N` when it is `gh`: `([!N](https://…/-/merge_requests/N))` / `([#N](https://…/pull/N))` — write the real URL, never literal `<` `>` around it. The URL is the `web_url` (glab) or `url` (gh) already fetched in step 4. In manual collection, or when `prCli` is `none`, build it from `git remote get-url {{remote}}` (strip `.git` and credentials, turn SSH into HTTPS): `<base>/-/merge_requests/N` for GitLab, `<base>/pull/N` for GitHub; if the host is unknown, fall back to the plain `(!N)` / `(#N)`. Also fold in whatever is under `## [Unreleased]` from the old workflow (those entries have no reference) and leave `[Unreleased]` empty.
 
 **7. Review gate.** Show the user the draft, the list of PRs/MRs with no usable Changelog section, and the list of commits without a PR/MR. For each PR/MR with no usable section the user picks one: write the entry, `none`, or skip. Offer "use the PR/MR titles" as one extra choice for the whole list (`feat` → Added, `fix` → Fixed, `refactor`/`perf`/`chore`/`docs`/`style`/`test` skipped unless the user names a category) — only when the user picks it, never by default; it exists for the first release after moving to this workflow, when older PRs/MRs have no Changelog section. Write nothing to `{{changelogPath}}` until the user confirms the draft.
 
 **Manual collection** (no API access): take the PR/MR numbers from the commit-message pattern in step 3, list them, and ask the user to paste each one's `## Changelog` section — or to accept the commit subjects as a draft. Then continue at step 6. In Phase 2 there is no way to filter by `<target>`: list the PRs/MRs found in `<range>` and ask, one by one, whether the section already covers it.
 
-**Writing the section:** if there is no `## [vX.Y.Z]` section yet, insert `## [vX.Y.Z] - YYYY-MM-DD` directly below `## [Unreleased]` (add that heading if it is missing, and leave it empty), with one `### <Category>` block for each non-empty category. If the section already exists (Phase 2 step 3 runs this step on a section that Phase 1 wrote), never insert a second heading: add each new entry to its `### <Category>` block, creating a missing block in the category order above, and skip entries whose reference is already there.
+**Writing the section:** if there is no `## [vX.Y.Z]` section yet, insert `## [vX.Y.Z] - YYYY-MM-DD` directly below `## [Unreleased]` (add that heading if it is missing, and leave it empty), with one `### <Category>` block for each non-empty category, then update the link references (below). If the section already exists (Phase 2 step 3 runs this step on a section that Phase 1 wrote), never insert a second heading: add each new entry to its `### <Category>` block, creating a missing block in the category order above, and skip entries whose reference number is already there (compare the number, not the exact text, so a plain `(!N)` written by an older run and a linked `([!N](<url>))` count as the same; take the number only from the trailing reference of an entry, matching `[!N]`, `[#N]`, `(!N)` or `(#N)`, never from the sentence or a URL).
+
+**Link references (Keep a Changelog).** Version headings are links: the bottom of `{{changelogPath}}` holds one definition per heading, newest first. Build `<base>` as in step 6 and let `<prev>` be the latest release tag before `vX.Y.Z` (see *Determine version*):
+
+- `[Unreleased]: <base>/compare/vX.Y.Z...HEAD` (GitLab: `<base>/-/compare/vX.Y.Z...HEAD`) — rewrite the existing line, or add it if missing.
+- `[vX.Y.Z]: <base>/compare/<prev>...vX.Y.Z` (GitLab: `/-/compare/`) — add above the previous version's line. With no `<prev>` use `<base>/releases/tag/vX.Y.Z` (GitLab: `<base>/-/tags/vX.Y.Z`).
+- The tag does not exist yet when this is written; the links resolve once the tag is pushed. Skip the whole block if the host is unknown, and never rewrite definitions of older versions.
 
 ### Confirm before shipping
 
@@ -400,7 +406,7 @@ Fix PRs/MRs merged into `release/vX.Y.Z` after the cut carry their own `## Chang
 
    `{{devBranch}}` may have moved on since the cut; the merge base keeps its newer PRs/MRs out of this release.
 
-2. Run *Collect changelog* with `<range>` = `origin/{{devBranch}}..origin/release/vX.Y.Z` and `<target>` = `release/vX.Y.Z`. Skip every PR/MR whose reference is already in the section. When listing commits without a PR/MR, leave out the `docs: update CHANGELOG` commits this skill made and the merge commit from step 2. A PR/MR with no `## Changelog` section is asked about again on every run; one whose section says `none` is not.
+2. Run *Collect changelog* with `<range>` = `origin/{{devBranch}}..origin/release/vX.Y.Z` and `<target>` = `release/vX.Y.Z`. Skip every PR/MR whose reference number (`!N` / `#N`, linked or plain) is already in the section. When listing commits without a PR/MR, leave out the `docs: update CHANGELOG` commits this skill made and the merge commit from step 2. A PR/MR with no `## Changelog` section is asked about again on every run; one whose section says `none` is not.
 
 3. Set the heading date to today (the ship date). If anything changed:
 
@@ -566,7 +572,7 @@ Renaming is **optional** — only the git tag has to be `vX.Y.Z`. If the user ke
 
 ### 3. Update `{{changelogPath}}` on the hotfix branch
 
-`[Unreleased]` on `{{devBranch}}` must NOT be touched from this branch. Insert a new release section directly above the previous release (skip if a `## [vX.Y.Z]` section already exists — resume):
+`[Unreleased]` on `{{devBranch}}` must NOT be touched from this branch. Insert a new release section directly above the previous release (skip if a `## [vX.Y.Z]` section already exists — resume). If the fix reached the hotfix branch through merged PRs/MRs, run *Collect changelog* over the commits in `origin/{{mainBranch}}..HEAD` (target: the hotfix branch) to get linked entries; otherwise write the entry by hand with no reference, because the hotfix PR/MR does not exist yet. Also add the `[vX.Y.Z]` link definition (see *Link references*) above the previous version's, but leave the `[Unreleased]` definition alone, as `{{devBranch}}`'s `[Unreleased]` is untouched here.
 
 ```markdown
 ## [Unreleased]
@@ -575,7 +581,7 @@ Renaming is **optional** — only the git tag has to be `vX.Y.Z`. If the user ke
 
 ### Fixed
 
-- <describe the hotfix>
+- <describe the hotfix> ([#N](https://github.com/o/r/pull/N))
 
 ## [v1.2.0] - 2026-05-01
 ```
