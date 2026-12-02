@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v2.1.1] - 2026-12-02
+
+### Changed
+
+- Release changelogs now link every PR/MR number and version heading to its page or compare view. ([#14](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/14))
+
 ## [v2.1.0] - 2026-10-29
 
 ### Added
@@ -91,7 +97,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `git-commit` starts a `feature/`, `fix/` or `hotfix/` branch depending on where you are: `dev`/`develop`, `testing`/`staging`, or `main`/`master`.
 - `git-sync` command that pulls the latest changes and rebases the current branch onto its base branch, with stash handling and conflict and divergence warnings.
 
-[Unreleased]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.1.1...HEAD
+[v2.1.1]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.1.0...v2.1.1
 [v2.1.0]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.0.2...v2.1.0
 [v2.0.2]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.0.1...v2.0.2
 [v2.0.1]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.0.0...v2.0.1
