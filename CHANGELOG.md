@@ -10,21 +10,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- plane-kit plugin with a `plane-task` skill, `/plane-init` and `/plane-sync-ci` commands, and a CI script linking MRs/PRs to Plane work items on GitLab and GitHub. (#12)
-- `git-mr` puts a `Plane: <ID>` line at the top of the description when `.claude/plane-kit.json` exists. (#12)
+- plane-kit plugin with a `plane-task` skill, `/plane-init` and `/plane-sync-ci` commands, and a CI script linking MRs/PRs to Plane work items on GitLab and GitHub. ([#12](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/12))
+- `git-mr` puts a `Plane: <ID>` line at the top of the description when `.claude/plane-kit.json` exists. ([#12](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/12))
 
 ## [v2.0.2] - 2026-10-22
 
 ### Added
 
-- `git-mr` adds project-defined description sections after Review through `prExtraSections`. (#10)
-- `git-sync` and `git-mr` push a rebased work branch with a lease on its previous head (`pushAfterRebase`). (#10)
-- `git-release` routes every change to `dev` through PRs/MRs and leaves merging them to a gated command (`devWrites`, `devMergeCommand`). (#10)
-- `git-commit` commits only the paths passed, and otherwise flags changes that look unrelated before committing. (#10)
+- `git-mr` adds project-defined description sections after Review through `prExtraSections`. ([#10](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/10))
+- `git-sync` and `git-mr` push a rebased work branch with a lease on its previous head (`pushAfterRebase`). ([#10](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/10))
+- `git-release` routes every change to `dev` through PRs/MRs and leaves merging them to a gated command (`devWrites`, `devMergeCommand`). ([#10](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/10))
+- `git-commit` commits only the paths passed, and otherwise flags changes that look unrelated before committing. ([#10](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/10))
 
 ### Changed
 
-- `git-commit` named a branch cut from `dev` `feature/`, `fix/` or `chore/` by change type instead of always `feature/` (`branchPrefixes`). (#10)
+- `git-commit` named a branch cut from `dev` `feature/`, `fix/` or `chore/` by change type instead of always `feature/` (`branchPrefixes`). ([#10](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/10))
 
 ## [v2.0.1] - 2026-10-20
 
@@ -90,3 +90,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `git-commit` command that checks branch safety, groups changes into conventional commits, and updates the changelog.
 - `git-commit` starts a `feature/`, `fix/` or `hotfix/` branch depending on where you are: `dev`/`develop`, `testing`/`staging`, or `main`/`master`.
 - `git-sync` command that pulls the latest changes and rebases the current branch onto its base branch, with stash handling and conflict and divergence warnings.
+
+[Unreleased]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.1.0...HEAD
+[v2.1.0]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.0.2...v2.1.0
+[v2.0.2]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.0.1...v2.0.2
+[v2.0.1]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.0.0...v2.0.1
+[v2.0.0]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v1.1.0...v2.0.0
+[v1.1.0]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v1.0.0...v1.1.0
+[v1.0.0]: https://github.com/DaoNguyenTrong/daont-claude-plugins/releases/tag/v1.0.0
