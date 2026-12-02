@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v2.2.0] - 2026-12-02
+
+### Added
+
+- plane-kit config keys `ciStage` and `ciTags` set the GitLab job's stage and runner tags, and a commitlint template checks the work item footer. ([#16](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/16))
+
+### Changed
+
+- `/plane-init` shows a diff before replacing a hand-written Plane setup and repoints an existing commit hook instead of adding a second one. ([#16](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/16))
+
 ## [v2.1.1] - 2026-12-02
 
 ### Changed
@@ -97,7 +107,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `git-commit` starts a `feature/`, `fix/` or `hotfix/` branch depending on where you are: `dev`/`develop`, `testing`/`staging`, or `main`/`master`.
 - `git-sync` command that pulls the latest changes and rebases the current branch onto its base branch, with stash handling and conflict and divergence warnings.
 
-[Unreleased]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.2.0...HEAD
+[v2.2.0]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.1.1...v2.2.0
 [v2.1.1]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.1.0...v2.1.1
 [v2.1.0]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.0.2...v2.1.0
 [v2.0.2]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.0.1...v2.0.2
