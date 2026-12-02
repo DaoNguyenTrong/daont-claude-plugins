@@ -192,7 +192,7 @@ def test_plane_schema():
 PLANE_SAMPLE = {"identifier": "ACME", "projectId": "54c5b126-c344-42ef-a1db-82b20c1763d8", "workspaceSlug": "ws",
                 "baseUrl": "https://plane.example", "host": "gitlab", "devBranch": "dev",
                 "readyState": "Ready For Testing", "movableStates": "Backlog,Todo,In Progress",
-                "pluginVersion": "0.1.0"}
+                "pluginVersion": "0.1.0", "ciStage": "build", "ciTags": "runner-a"}
 PLANE_VENDORED = ["plane_sync.py", "commit-msg-refs.sh", "gitlab/plane.yml", "github/plane-sync.yml",
                  "lefthook-refs.yml"]
 
@@ -215,6 +215,16 @@ def test_plane_templates():
         for key, value in PLANE_SAMPLE.items():
             rendered = rendered.replace("{{" + key + "}}", value)
         check(not re.search(r"(?<!\$)\{\{[A-Za-z]+\}\}", rendered), f"templates/{name} renders without leftover placeholders")
+        unset = "".join(line for line in text.splitlines(keepends=True) if "{{ci" not in line)
+        check("{{ci" not in unset, f"templates/{name} has no optional ci key outside the lines that are dropped when unset")
+
+    commitlint = PLANE / "templates" / "commitlint-plane-ref.js"
+    check(commitlint.is_file(), "templates/commitlint-plane-ref.js exists")
+    if commitlint.is_file():
+        text = commitlint.read_text(encoding="utf-8")
+        check(text.splitlines()[0] == "// plane-kit: v{{pluginVersion}}", "commitlint-plane-ref.js starts with the version marker")
+        used = set(re.findall(r"(?<!\$)\{\{([A-Za-z]+)\}\}", text))
+        check(used <= keys, f"commitlint-plane-ref.js placeholders are schema keys or pluginVersion: {sorted(used - keys)}")
 
     gitlab = PLANE / "templates" / "gitlab" / "plane.yml"
     if gitlab.is_file():
