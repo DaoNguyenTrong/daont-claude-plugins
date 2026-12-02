@@ -5,8 +5,10 @@
 # {{readyState}} (.plane-kit/plane_sync.py). Đây là job duy nhất nên chạy trên pipeline MR: các job
 # build/deploy thường lọc theo CI_COMMIT_BRANCH/CI_COMMIT_TAG, hai biến này trống ở pipeline MR.
 # `needs: []` để không chờ và không chặn build; script luôn thoát 0, allow_failure phòng runner lỗi.
-# Repo tự thêm `stage:` và `tags:` của runner nếu cần.
+# `stage:` và `tags:` lấy từ ciStage/ciTags trong .claude/plane-kit.json; khóa nào không đặt thì bỏ dòng đó.
 plane-sync:
+  stage: {{ciStage}}
+  tags: [{{ciTags}}]
   image: python:3.12-alpine
   needs: []
   timeout: 5m
