@@ -64,7 +64,7 @@ Minimal template:
 
 A workflow that is not in `{{modes}}` is **refused**: say which mode was requested and that `.claude/release-kit.json` does not enable it (`standard` covers both Cut and Ship). Do not run it.
 
-After a release or hotfix ships, the user reconciles `{{devBranch}}` with `{{mainBranch}}` themselves (merge `{{mainBranch}}` into `{{devBranch}}`) — this skill does not do it. The skill only reminds them in its final summary. With `{{devWrites}}` = `pr`, the skill instead opens that merge as a PR/MR at the end of Ship, Quick and Hotfix (*Reconcile PR/MR*) — and still never merges it.
+After a release or hotfix ships, the user reconciles `{{devBranch}}` with `{{mainBranch}}` themselves (merge `{{mainBranch}}` into `{{devBranch}}`) — this skill does not do it.
 
 Detect the mode/phase from the current branch and the user's words:
 
@@ -86,7 +86,7 @@ git log origin/{{mainBranch}} --merges -5 --format='%h %s'      # "Release vX.Y.
 git ls-remote --tags origin 'refs/tags/{{tagPrefix}}*'           # is that tag pushed?
 ```
 
-If the latest `Release vX.Y.Z` / `Hotfix vX.Y.Z` merge on `{{mainBranch}}` has no matching tag on the remote, the merge happened but tagging did not: offer to run **the tag step only** for that version (see *Tag step*), then print that workflow's summary. Do not open another PR/MR.
+If the latest `Release vX.Y.Z` / `Hotfix vX.Y.Z` merge on `{{mainBranch}}` has no matching tag on the remote, the merge happened but tagging did not: run **the tag step only** subject to the production approval below for that version (see *Tag step*), then print that workflow's summary. Do not open another PR/MR.
 
 ---
 
@@ -94,8 +94,8 @@ If the latest `Release vX.Y.Z` / `Hotfix vX.Y.Z` merge on `{{mainBranch}}` has n
 
 - User provides a version (e.g. `v1.2.0`) → use it.
 - User says `major` / `minor` / `patch` → bump from the latest release tag. (Hotfix always bumps `patch`.)
-- No version given → read the latest release tag, suggest the next minor (hotfix: next patch). Ask to confirm.
-- **No tags exist yet** → there is no "latest tag" to bump from. Ask the user for the starting version explicitly — do not assume `v1.0.0`.
+- Without an explicit version or bump, fetch tags and inspect Conventional Commits in `<previous-tag>..origin/{{devBranch}}` (include merged commits and bodies). Use the highest applicable bump: breaking change (`!` or `BREAKING CHANGE:`) → major, `feat` → minor, otherwise patch. Hotfix defaults to patch. Report the choice without asking for approval. Ship keeps the version from the release branch.
+- Without a previous tag, use `0.0.0` as the bump baseline and the full branch history for versioning and changelog collection. An explicit starting version wins.
 
 Latest release tag (only tags that are exactly `<prefix>X.Y.Z`; pre-releases such as `v1.1.0-rc.1` and unrelated tags are skipped — the filter anchors on the prefix, so a prefix containing `-` works):
 
@@ -129,13 +129,16 @@ git fetch origin
 git merge-base --is-ancestor origin/<source> origin/<target> && echo MERGED
 ```
 
-If the host already deleted `origin/<source>`, look for the merge commit instead: `git log origin/<target> --merges -50 --format=%s | grep -Fx "<title>"`. If merged → skip to the tag step. Otherwise continue.
+If the host already deleted `origin/<source>`, look for the merge commit instead: `git log origin/<target> --merges -50 --format=%s | grep -Fx "<title>"`. If merged → skip to the tag step for production or return to the calling workflow for a development PR/MR. Otherwise continue.
+
+For production, run the list and create commands first. Pause at *Confirm before shipping* before executing either merge command.
 
 **If `{{prCli}}` is `gh`:**
 
 ```bash
 gh pr list --head <source> --base <target> --state open --json number --jq '.[0].number'   # a number → reuse that PR, skip create
 gh pr create --base <target> --head <source> --title "<title>" --body "<body>"
+# Production only: obtain approval for merge and tag here.
 gh pr merge <number> --merge --subject "<title>" [--delete-branch]
 ```
 
@@ -144,10 +147,11 @@ gh pr merge <number> --merge --subject "<title>" [--delete-branch]
 ```bash
 glab mr list --source-branch <source> --target-branch <target>     # open MRs; reuse one if listed, skip create
 glab mr create --source-branch <source> --target-branch <target> --title "<title>" --description "<body>" --yes
+# Production only: obtain approval for merge and tag here.
 glab mr merge <source> --yes -m "<title>" [--remove-source-branch]
 ```
 
-**If `{{prCli}}` is `none`** (any host): print `<source>`, `<target>`, `<title>` and `<body>`, and ask the user to open the PR/MR and merge it with a **merge commit** (not squash or rebase — the merged check and the reconcile step rely on it), using `<title>` as the merge commit subject. Wait for the user to say it is merged.
+**If `{{prCli}}` is `none`** (any host): print `<source>`, `<target>`, `<title>` and `<body>`, and have the user open the PR/MR. For production, run *Confirm before shipping* before requesting a manual merge. Require a **merge commit**, using `<title>` as the merge commit subject. Wait for the user to say it is merged.
 
 **If `<target>` is `{{devBranch}}` and `{{devMergeCommand}}` is set** (any `{{prCli}}`): create or reuse the PR/MR as above, but never run the merge command. Print the link and tell the user to merge it with `{{devMergeCommand}}` (or the project's gate) as a merge commit, then wait for them to say it is merged — or stop; re-running the skill resumes from the *Already merged?* check. PRs/MRs into `{{mainBranch}}` are not affected.
 
@@ -177,7 +181,7 @@ Compiles the `## [vX.Y.Z]` section from the `## Changelog` sections of merged PR
 
 Categories, in this order: Added, Changed, Deprecated, Removed, Fixed, Security.
 
-**1. Can the host be queried?** `{{prCli}}` is `gh` or `glab` and the CLI is logged in (`gh auth status` / `glab auth status`). If not, use *Manual collection* below instead of steps 3 and 4.
+**1. Can the host be queried?** `{{prCli}}` is `gh` or `glab` and the CLI is logged in (`gh auth status` / `glab auth status`). If not, use *Offline collection* below instead of steps 3–5.
 
 **2. List the commits.** One per PR/MR for merge-commit histories, one per commit for squash or fast-forward histories:
 
@@ -217,11 +221,13 @@ awk 'tolower($0) ~ /^## +changelog[ \t\r]*$/ {f=1; next} f && /^## / {exit} f' <
 
 Ignore blank lines and HTML comments (`<!-- ... -->`). Every other line must match `- <Category>: <sentence>` (category in any case), or the whole section must be just `none` (any case, optional trailing period). Anything else, or no section at all, puts the PR/MR on the list of PRs/MRs with no usable Changelog section.
 
-**6. Assemble the draft.** Group by category in the order above; inside a category keep merge order (oldest first). Merge entries that say the same thing and list every reference: `([!12](https://gitlab.com/g/p/-/merge_requests/12), [!15](https://gitlab.com/g/p/-/merge_requests/15))`. Normalize the wording — English, with one project house style (not part of Keep a Changelog): present tense for `Added` and past tense for `Changed`/`Removed`, `Fixed` written as the bug being gone, no first person, one sentence of about 20 words — and end each entry with its reference as a clickable Markdown link, labelled `!N` when `{{prCli}}` is `glab` and `#N` when it is `gh`: `([!N](https://…/-/merge_requests/N))` / `([#N](https://…/pull/N))` — write the real URL, never literal `<` `>` around it. The URL is the `web_url` (glab) or `url` (gh) already fetched in step 4. In manual collection, or when `prCli` is `none`, build it from `git remote get-url {{remote}}` (strip `.git` and credentials, turn SSH into HTTPS): `<base>/-/merge_requests/N` for GitLab, `<base>/pull/N` for GitHub; if the host is unknown, fall back to the plain `(!N)` / `(#N)`. Also fold in whatever is under `## [Unreleased]` from the old workflow (those entries have no reference) and leave `[Unreleased]` empty.
+**Fallback for missing or invalid sections.** Infer an entry from a clear PR/MR title or commit subject (`feat` → Added, `fix` → Fixed). Skip ambiguous or internal changes. Honor explicit `none` and never infer an entry for it.
 
-**7. Review gate.** Show the user the draft, the list of PRs/MRs with no usable Changelog section, and the list of commits without a PR/MR. For each PR/MR with no usable section the user picks one: write the entry, `none`, or skip. Offer "use the PR/MR titles" as one extra choice for the whole list (`feat` → Added, `fix` → Fixed, `refactor`/`perf`/`chore`/`docs`/`style`/`test` skipped unless the user names a category) — only when the user picks it, never by default; it exists for the first release after moving to this workflow, when older PRs/MRs have no Changelog section. Write nothing to `{{changelogPath}}` until the user confirms the draft.
+**6. Assemble the draft.** Group by category in the order above; inside a category keep merge order (oldest first). Merge entries that say the same thing and list every reference: `([!12](https://gitlab.com/g/p/-/merge_requests/12), [!15](https://gitlab.com/g/p/-/merge_requests/15))`. Normalize the wording — English, with one project house style (not part of Keep a Changelog): present tense for `Added` and past tense for `Changed`/`Removed`, `Fixed` written as the bug being gone, no first person, one sentence of about 20 words — and end each entry with its reference as a clickable Markdown link, labelled `!N` when `{{prCli}}` is `glab` and `#N` when it is `gh`: `([!N](https://…/-/merge_requests/N))` / `([#N](https://…/pull/N))` — write the real URL, never literal `<` `>` around it. The URL is the `web_url` (glab) or `url` (gh) already fetched in step 4. In offline collection, or when `prCli` is `none`, build it from `git remote get-url {{remote}}` (strip `.git` and credentials, turn SSH into HTTPS): `<base>/-/merge_requests/N` for GitLab, `<base>/pull/N` for GitHub; if the host is unknown, fall back to the plain `(!N)` / `(#N)`. Also fold in whatever is under `## [Unreleased]` from the old workflow (those entries have no reference) and leave `[Unreleased]` empty.
 
-**Manual collection** (no API access): take the PR/MR numbers from the commit-message pattern in step 3, list them, and ask the user to paste each one's `## Changelog` section — or to accept the commit subjects as a draft. Then continue at step 6. In Phase 2 there is no way to filter by `<target>`: list the PRs/MRs found in `<range>` and ask, one by one, whether the section already covers it.
+**7. Write automatically.** Write the compiled section to `{{changelogPath}}` without asking for review or approval. Report inferred entries, skipped PRs/MRs and unmatched commits without blocking the workflow.
+
+**Offline collection** (no API access): use the PR/MR numbers from the commit-message pattern in step 3 and apply the fallback in step 5 to commit subjects. Skip references already in the section. Report that target branches could not be verified. Continue at step 6.
 
 **Writing the section:** if there is no `## [vX.Y.Z]` section yet, insert `## [vX.Y.Z] - YYYY-MM-DD` directly below `## [Unreleased]` (add that heading if it is missing, and leave it empty), with one `### <Category>` block for each non-empty category, then update the link references (below). If the section already exists (Phase 2 step 3 runs this step on a section that Phase 1 wrote), never insert a second heading: add each new entry to its `### <Category>` block, creating a missing block in the category order above, and skip entries whose reference number is already there (compare the number, not the exact text, so a plain `(!N)` written by an older run and a linked `([!N](<url>))` count as the same; take the number only from the trailing reference of an entry, matching `[!N]`, `[#N]`, `(!N)` or `(#N)`, never from the sentence or a URL).
 
@@ -233,11 +239,11 @@ Ignore blank lines and HTML comments (`<!-- ... -->`). Every other line must mat
 
 ### Confirm before shipping
 
-Merge and tag cannot be undone by this skill. Before the PR/MR step, print: version, `<source> → {{mainBranch}}`, `{{prCli}}`, the commit count (`git rev-list --count origin/{{mainBranch}}..HEAD`), and that the gate passed. **Ask the user to confirm.** Skip the question only if the user's request already said to proceed without asking.
+For `{{mainBranch}}` only, after opening or locating the PR/MR, show its link, version, source and target, source SHA, commit count and gate result. Ask once for explicit approval to merge into production and create and push the tag. Wait for approval before merging. If the source changes, stop and obtain approval for the new revision after validation. Never treat a release request as approval.
 
 ### Tag step
 
-Always tag `origin/{{mainBranch}}` after the merge — never `{{devBranch}}`, the release branch, or the hotfix branch. Only run it once the merge is verified.
+Always tag `origin/{{mainBranch}}` after the merge — never `{{devBranch}}`, the release branch, or the hotfix branch. Only run it once the merge is verified. The production approval covers the tag. On resume, if the tag is missing and approval for this release and revision cannot be verified, ask once before creating or pushing the tag.
 
 ```bash
 git fetch origin
@@ -268,34 +274,6 @@ Then run *Open and merge the PR/MR* with source = that branch, target = `{{devBr
 
 **With `{{devWrites}}` = `pr`** this is the only path, not a fallback: Quick release never pushes to `{{devBranch}}`. It runs the steps above once, after Quick step 5, and the branch carries every commit steps 4 and 5 made (CHANGELOG and version bump; title = the first commit's subject). Once merged — including when its *Already merged?* check finds it merged — `git checkout {{devBranch}} && git pull --ff-only` and continue at Quick step 6, never at the tag step. If the skill stops before the merge (`{{devMergeCommand}}`, `prCli` `none`, a refused merge), tell the user how to resume: once it is merged, `git checkout {{devBranch}} && git pull --ff-only`, then the same request again (e.g. `quick vX.Y.Z`).
 
-### Reconcile PR/MR
-
-Only with `{{devWrites}}` = `pr`. Ship, Quick and Hotfix run it in their summary step, after the tag. It merges `{{mainBranch}}` into `{{devBranch}}` on a short-lived branch and opens — never merges — a PR/MR for it:
-
-```bash
-git fetch origin
-git rev-list --count origin/{{devBranch}}..origin/{{mainBranch}}       # 0 → nothing to reconcile: skip this step
-git ls-remote --exit-code --heads origin chore/reconcile-main-vX.Y.Z    # exit 0 → already pushed: skip to the PR/MR below
-git checkout -b chore/reconcile-main-vX.Y.Z origin/{{devBranch}}
-git merge --no-ff origin/{{mainBranch}} -m "Merge {{mainBranch}} into {{devBranch}} after vX.Y.Z"
-git push -u origin chore/reconcile-main-vX.Y.Z
-git checkout -
-```
-
-A conflict in `{{changelogPath}}` → keep both sides (every released `## [vX.Y.Z]` section, newest on top; `{{devBranch}}`'s `## [Unreleased]` untouched), `git add` it and `git commit --no-edit`. Any other conflict → `git merge --abort`, switch back, delete the local branch, and print the manual reconcile command from the summary instead.
-
-Open the PR/MR with the create (or reuse) commands from *Open and merge the PR/MR* — source `chore/reconcile-main-vX.Y.Z`, target `{{devBranch}}`, title `chore: reconcile {{devBranch}} with {{mainBranch}} after vX.Y.Z`, and this body (`none` keeps the next Cut from listing it):
-
-```markdown
-## Summary
-Brings vX.Y.Z (release merge, tag history, CHANGELOG) from `{{mainBranch}}` back into `{{devBranch}}`.
-
-## Changelog
-none
-```
-
-Never merge it, whatever `{{devMergeCommand}}` says. Print the link and tell the user to merge it with `{{devMergeCommand}}` (or the team's process) as a merge commit — a squash merge leaves `{{mainBranch}}` out of `{{devBranch}}`, and the next Cut stops.
-
 ---
 
 ## Standard Release Workflow
@@ -313,7 +291,7 @@ git ls-remote --exit-code --heads origin release/vX.Y.Z       # must exit 2 (bra
 git merge-base --is-ancestor origin/{{mainBranch}} origin/{{devBranch}}   # must exit 0 (dev already contains main)
 ```
 
-**Stop and warn** if not on `{{devBranch}}`, the working directory is dirty, or `{{devBranch}}` is not even with `origin/{{devBranch}}` in either direction. If it is only *behind*, offer `git pull --ff-only` and continue. If `release/vX.Y.Z` already exists on the remote, **stop**: it was cut already — check it out and run Phase 2. Version checks (tag must not exist) are in *Determine version*. If `origin/{{mainBranch}}` is not an ancestor of `origin/{{devBranch}}` (a hotfix or release was never merged back), **stop** and ask the user to reconcile first (`git checkout {{devBranch}} && git pull && git merge origin/{{mainBranch}} && git push`): `{{changelogPath}}` on `{{devBranch}}` has to contain the released versions, or the section compiled here will conflict when it is merged back. With `{{devWrites}}` = `pr`, offer *Reconcile PR/MR* instead (vX.Y.Z = the latest release tag) and stop until it is merged.
+**Stop and warn** if not on `{{devBranch}}`, the working directory is dirty, or `{{devBranch}}` is not even with `origin/{{devBranch}}` in either direction. If it is only *behind*, run `git pull --ff-only` and continue. If `release/vX.Y.Z` already exists on the remote, **stop**: it was cut already — check it out and run Phase 2. Version checks (tag must not exist) are in *Determine version*. If `origin/{{mainBranch}}` is not an ancestor of `origin/{{devBranch}}` (a hotfix or release was never merged back), **stop** and ask the user to reconcile first (`git checkout {{devBranch}} && git pull && git merge origin/{{mainBranch}} && git push`): `{{changelogPath}}` on `{{devBranch}}` has to contain the released versions, or the section compiled here will conflict when it is merged back. Leave this sync to the user in both modes.
 
 #### 2. Run the gate (fail-fast, not the mandatory gate)
 
@@ -335,7 +313,7 @@ git push -u origin release/vX.Y.Z
 
 `git-mr` puts a `## Changelog` section in every PR/MR description; this step turns them into the release entry. You are on `release/vX.Y.Z`, so nothing is committed to `{{devBranch}}`.
 
-Run *Collect changelog* with `<range>` = `<previous-tag>..origin/{{devBranch}}` and `<target>` = `{{devBranch}}`, where `<previous-tag>` is the latest release tag from *Determine version*. **No release tag exists yet** → ask the user where to start: a tag, a commit, a date (`--since`), or `all`.
+Run *Collect changelog* with `<range>` = `<previous-tag>..origin/{{devBranch}}` and `<target>` = `{{devBranch}}`, where `<previous-tag>` is the latest release tag from *Determine version*. Without a release tag, use all history.
 
 Insert the `## [vX.Y.Z] - YYYY-MM-DD` section as described there, then commit and push:
 
@@ -345,7 +323,7 @@ git commit -m "docs: update CHANGELOG for vX.Y.Z"
 git push origin release/vX.Y.Z
 ```
 
-**Stop and warn** if the confirmed draft is empty — there is nothing to release. **Exception (resume):** a `## [vX.Y.Z]` section already exists on the branch — an earlier run already compiled it; skip to step 5.
+**Stop and warn** if the compiled draft is empty — there is nothing to release. **Exception (resume):** a `## [vX.Y.Z]` section already exists on the branch — an earlier run already compiled it; skip to step 5.
 
 The date is the cut date; Phase 2 step 3 sets the ship date.
 
@@ -363,7 +341,7 @@ Print:
 
 ### Phase 2: Ship (run on `release/vX.Y.Z`)
 
-Resumable: if the run stops after step 7 has started, run the skill again — steps 7 and 8 detect what is already done.
+Resumable: if the run stops after step 7 has started, run the skill again — steps 6 and 8 detect what is already done.
 
 #### 1. Pre-flight checks
 
@@ -406,7 +384,7 @@ Fix PRs/MRs merged into `release/vX.Y.Z` after the cut carry their own `## Chang
 
    `{{devBranch}}` may have moved on since the cut; the merge base keeps its newer PRs/MRs out of this release.
 
-2. Run *Collect changelog* with `<range>` = `origin/{{devBranch}}..origin/release/vX.Y.Z` and `<target>` = `release/vX.Y.Z`. Skip every PR/MR whose reference number (`!N` / `#N`, linked or plain) is already in the section. When listing commits without a PR/MR, leave out the `docs: update CHANGELOG` commits this skill made and the merge commit from step 2. A PR/MR with no `## Changelog` section is asked about again on every run; one whose section says `none` is not.
+2. Run *Collect changelog* with `<range>` = `origin/{{devBranch}}..origin/release/vX.Y.Z` and `<target>` = `release/vX.Y.Z`. Skip every PR/MR whose reference number (`!N` / `#N`, linked or plain) is already in the section. When listing commits without a PR/MR, leave out the `docs: update CHANGELOG` commits this skill made and the merge commit from step 2.
 
 3. Set the heading date to today (the ship date). If anything changed:
 
@@ -430,13 +408,13 @@ Gate context: {{ciTriggerNote}} — so this local run is the release's verificat
 
 Run *Bump version files* on `release/vX.Y.Z`.
 
-#### 6. Confirm
+#### 6. Open or reuse the release PR/MR
 
-Run *Confirm before shipping*.
+Use the list/create part of *Open and merge the PR/MR*: source `release/vX.Y.Z`, target `{{mainBranch}}`, title `Release vX.Y.Z`, delete the source branch only after merge.
 
-#### 7. Open and merge the release PR/MR
+#### 7. Approve and merge
 
-Run *Open and merge the PR/MR*: source `release/vX.Y.Z`, target `{{mainBranch}}`, title `Release vX.Y.Z`, delete the source branch.
+Apply *Confirm before shipping* then run the corresponding merge command from *Open and merge the PR/MR*. Verify the merge before tagging.
 
 #### 8. Tag
 
@@ -448,8 +426,6 @@ Print:
 
 - Release version, PR/MR link, tag name, number of commits included
 - `{{versioningNote}}` (if set)
-- **Action for the user:** reconcile `{{devBranch}}` with `{{mainBranch}}` — `git checkout {{devBranch}} && git pull && git merge origin/{{mainBranch}} && git push` (if `{{devBranch}}` is protected, open a PR/MR from `{{mainBranch}}` into it instead). Do this before the next `git-commit` or release so `{{devBranch}}` carries the stabilization fixes and the tag history.
-- With `{{devWrites}}` = `pr`, run *Reconcile PR/MR* before printing, and in place of the action above print its link: the user's action is getting that PR/MR merged.
 - Reminder: delete merged `fix/*` branches; drop the local branch with `git branch -d release/vX.Y.Z`
 
 ---
@@ -476,7 +452,7 @@ Same as Standard Phase 1, step 1 (`{{devBranch}}` even with its remote, clean, e
 
 #### 4. Compile `{{changelogPath}}` on `{{devBranch}}`
 
-There is no release branch, so the section is written straight to `{{devBranch}}`. Run *Collect changelog* with `<range>` = `<previous-tag>..origin/{{devBranch}}` and `<target>` = `{{devBranch}}` (no release tag yet → ask where to start, as in Standard Phase 1 step 4). **Stop and warn** if the confirmed draft is empty (unless resuming — a `## [vX.Y.Z]` section already exists). Commit and push; if the push is rejected as protected, use the *Protected branch fallback*:
+There is no release branch, so the section is written straight to `{{devBranch}}`. Run *Collect changelog* with `<range>` = `<previous-tag>..origin/{{devBranch}}` and `<target>` = `{{devBranch}}` (without a release tag use all history). **Stop and warn** if the compiled draft is empty (unless resuming — a `## [vX.Y.Z]` section already exists). Commit and push; if the push is rejected as protected, use the *Protected branch fallback*:
 
 ```bash
 git add {{changelogPath}}
@@ -490,13 +466,13 @@ With `{{devWrites}}` = `pr`: first run `git ls-remote --exit-code --heads origin
 
 Run *Bump version files* on `{{devBranch}}`. With `{{devWrites}}` = `pr`, if step 4 or this step made a commit, run *Protected branch fallback* now (it carries both commits) — `{{devBranch}}` itself is never pushed.
 
-#### 6. Confirm
+#### 6. Open or reuse the PR/MR straight into `{{mainBranch}}`
 
-Run *Confirm before shipping* (source `{{devBranch}}`).
+Use the list/create part of *Open and merge the PR/MR*: source `{{devBranch}}`, target `{{mainBranch}}`, title `Release vX.Y.Z`. **Never delete `{{devBranch}}`** — omit the delete flag.
 
-#### 7. Open and merge the PR/MR straight into `{{mainBranch}}`
+#### 7. Approve and merge
 
-Run *Open and merge the PR/MR*: source `{{devBranch}}`, target `{{mainBranch}}`, title `Release vX.Y.Z`. **Never delete `{{devBranch}}`** — omit the delete flag.
+Apply *Confirm before shipping* then run the corresponding merge command from *Open and merge the PR/MR*. Verify the merge before tagging.
 
 #### 8. Tag
 
@@ -504,7 +480,7 @@ Run the *Tag step*.
 
 #### 9. Summary
 
-Print: version, PR/MR link, tag, commit count, `{{versioningNote}}` (if set), and that this was a quick release (no `release/*` branch). Reconcile reminder still applies if `{{mainBranch}}` and `{{devBranch}}` have diverged. With `{{devWrites}}` = `pr`, run *Reconcile PR/MR* instead and print its link.
+Print: version, PR/MR link, tag, commit count, `{{versioningNote}}` (if set), and that this was a quick release (no `release/*` branch).
 
 ---
 
@@ -560,15 +536,7 @@ The hotfix branch **must** be cut from `{{mainBranch}}` — a branch based on `{
 
 The fix is now on the branch. Determine the version per **Determine version** above — hotfix always bumps `patch` from the latest tag; a user-provided version wins.
 
-If the branch name does not already carry it, offer to rename so the branch matches the tag:
-
-```bash
-git branch -m hotfix/vX.Y.Z
-git push -u origin hotfix/vX.Y.Z
-git push origin --delete <old-name>   # only if <old-name> was already pushed
-```
-
-Renaming is **optional** — only the git tag has to be `vX.Y.Z`. If the user keeps the descriptive name, use that name verbatim in every `git`/PR/MR command below (shown as `hotfix/vX.Y.Z` for brevity).
+Keep the existing hotfix branch name unless the user requests a rename.
 
 ### 3. Update `{{changelogPath}}` on the hotfix branch
 
@@ -604,13 +572,13 @@ Run *Bump version files* on the hotfix branch. All entries are bumped — a vers
 
 **Stop and report** on failure — no PR/MR, no merge.
 
-### 6. Confirm
+### 6. Open or reuse the hotfix PR/MR
 
-Run *Confirm before shipping*.
+Use the list/create part of *Open and merge the PR/MR*: source the hotfix branch, target `{{mainBranch}}`, title `Hotfix vX.Y.Z`, delete the source branch only after merge.
 
-### 7. Open and merge the hotfix PR/MR
+### 7. Approve and merge
 
-Run *Open and merge the PR/MR*: source the hotfix branch, target `{{mainBranch}}`, title `Hotfix vX.Y.Z`, delete the source branch.
+Apply *Confirm before shipping* then run the corresponding merge command from *Open and merge the PR/MR*. Verify the merge before tagging.
 
 ### 8. Tag
 
@@ -621,8 +589,6 @@ Run the *Tag step*.
 Print:
 
 - Hotfix version, PR/MR link, tag name
-- **Action for the user:** merge `{{mainBranch}}` back into `{{devBranch}}` (`git checkout {{devBranch}} && git pull && git merge origin/{{mainBranch}} && git push`) so the fix and its CHANGELOG section reach `{{devBranch}}`. Resolve the CHANGELOG conflict by keeping the hotfix's `## [vX.Y.Z]` section above the previous release; leave `{{devBranch}}`'s `## [Unreleased]` untouched.
-- With `{{devWrites}}` = `pr`, run *Reconcile PR/MR* before printing, and in place of the action above print its link: the user's action is getting that PR/MR merged.
 
 ---
 
@@ -631,14 +597,14 @@ Print:
 - Never force push. Never bypass branch protection (`--admin`, `--no-verify`, force flags).
 - Config first: if `.claude/release-kit.json` is missing or invalid, STOP and ask — never guess bindings.
 - Never skip the gate: Standard Phase 1's run is fail-fast (report and stop, but its absence alone doesn't block a later Phase 2). Standard Phase 2's, Quick release's, and the hotfix's are the mandatory gate — a failure blocks the release (no PR/MR, no merge).
-- Never skip the CHANGELOG compilation (Phase 1 step 4, Phase 2 step 3, Quick step 4) or its review gate. A hotfix writes its own dated section (Hotfix step 3).
+- Never skip the CHANGELOG compilation (Phase 1 step 4, Phase 2 step 3, Quick step 4). A hotfix writes its own dated section (Hotfix step 3).
 - The `## [vX.Y.Z]` section on `release/*` is written only by this skill (Phase 1 step 4 and Phase 2 step 3). Stabilization fixes reach it through the `## Changelog` section of their PR/MR (`git-mr`), never by hand-editing. The one exception is resolving a CHANGELOG merge conflict in Phase 2 step 2 (reconcile with `{{mainBranch}}`).
 - Confirm with the user before the PR/MR merge and tag — they are the steps this skill cannot undo.
 - Never tag until the merge is verified (`git merge-base --is-ancestor`), and never move or delete an existing tag.
 - The git tag is the version — there is no backend version file. Only bump the files listed in `{{versionFiles}}`.
 - Always tag `origin/{{mainBranch}}` after the merge — never `{{devBranch}}`, `release/*`, or the hotfix branch.
 - `quick` mode must come from the user — never infer it or pick it to save time. It is only available if `"quick"` is in `{{modes}}`; `standard` and `hotfix` likewise must be listed.
-- This skill never merges `{{mainBranch}}` back into `{{devBranch}}`. Reconciling the two is the user's step after the release/hotfix ships; the skill only prints the reminder. Until then, `{{devBranch}}` is missing the stabilization fixes and hotfixes that landed on `{{mainBranch}}`. With `{{devWrites}}` = `pr` the skill opens that merge as a PR/MR from a `chore/reconcile-main-vX.Y.Z` branch (*Reconcile PR/MR*), and still never merges it.
+- Leave synchronization of `{{mainBranch}}` into `{{devBranch}}` entirely to the user in every mode. Never create a sync branch or PR/MR.
 - With `{{devWrites}}` = `pr`, never push to `{{devBranch}}`: every change to it goes through a PR/MR. With `{{devMergeCommand}}` set, never merge a PR/MR into `{{devBranch}}` yourself — the user merges it with that command.
 - Hotfix: never modify `{{devBranch}}`'s `[Unreleased]` section from the hotfix branch — insert the hotfix's own dated section instead. It reaches `{{devBranch}}` when the user merges `{{mainBranch}}` into it.
 - Hotfix branch name is cosmetic — only the git tag must be `vX.Y.Z`. Adopt any `hotfix/*` branch, but before merging always run the stateless base check (no commit shared with `origin/{{mainBranch}}..origin/{{devBranch}}`). A hotfix branch based on `{{devBranch}}` would ship unreleased work to production.

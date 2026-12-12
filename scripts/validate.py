@@ -378,6 +378,13 @@ def test_prompts():
     sync = skill.find("#### 3. Sync `{{changelogPath}}`")
     ship_gate = skill.find("#### 4. Run the gate — mandatory")
     check(0 <= reconcile < sync < ship_gate, "Phase 2 syncs the changelog (step 3) after reconciling with main (step 2) and before the gate (step 4)")
+    check("chore/reconcile-main" not in skill and "Reconcile PR/MR" not in skill,
+          "Release leaves main-to-dev synchronization to the user")
+    for workflow in ("Phase 2: Ship", "Quick Release Workflow", "Hotfix Workflow"):
+        steps = skill.partition("## " + workflow)[2].split("9. Summary", 1)[0]
+        check(0 <= steps.find("6. Open or reuse") < steps.find("7. Approve and merge")
+              < steps.find("*Confirm before shipping*") < steps.find("8. Tag"),
+              f"{workflow} opens the PR/MR before production approval and tags after merge")
     writing = re.search(r"\*\*Writing the section:\*\*[^\n]*", skill)
     check(writing is not None and "already exists" in writing.group(0) and "second heading" in writing.group(0),
           "Collect changelog says what to do when the version section already exists")
@@ -635,21 +642,6 @@ def test_changelog_ranges():
         check(bash(sub(ancestor_cmd), w).returncode != 0, "Cut pre-flight stops while main has commits that dev lacks")
         git(w, "checkout", "-q", "dev"); git(w, "merge", "-q", "--no-edit", "origin/main"); git(w, "push", "-q", "origin", "dev"); git(w, "fetch", "-q", "origin")
         check(bash(sub(ancestor_cmd), w).returncode == 0, "Cut pre-flight passes once dev contains main")
-
-        # devWrites "pr": the Reconcile PR/MR branch, merged as a PR into dev, satisfies the Cut pre-flight
-        pending = extract(skill, "git rev-list --count origin/{{devBranch}}..origin/{{mainBranch}}")
-        cut_branch = extract(skill, "git checkout -b chore/reconcile-main-vX.Y.Z origin/{{devBranch}}")
-        merge_main = extract(skill, "git merge --no-ff origin/{{mainBranch}} -m")
-        check(bash(sub(pending), w).stdout.strip() == "0", "Reconcile PR/MR is skipped when dev already contains main")
-        git(w, "checkout", "-q", "main"); commit("hotfix2"); git(w, "push", "-q", "origin", "main"); git(w, "fetch", "-q", "origin")
-        check(bash(sub(pending), w).stdout.strip() != "0", "Reconcile PR/MR runs when main has commits dev lacks")
-        for cmd in (cut_branch, merge_main):
-            out = bash(sub(cmd), w)
-            check(out.returncode == 0, f"Reconcile PR/MR command runs: {sub(cmd).split('#')[0].strip()}")
-        git(w, "checkout", "-q", "dev"); git(w, "pull", "-q", "--ff-only", "origin", "dev")
-        git(w, "merge", "-q", "--no-ff", "chore/reconcile-main-v1.1.0", "-m", "Merge pull request #99"); git(w, "push", "-q", "origin", "dev")
-        git(w, "fetch", "-q", "origin")
-        check(bash(sub(ancestor_cmd), w).returncode == 0, "Cut pre-flight passes once the Reconcile PR/MR is merged into dev")
 
 
 def main():

@@ -51,7 +51,7 @@ Schema: [`release-kit.schema.json`](./release-kit.schema.json). Required: `prCli
 | `changelogPath` | changelog written by `git-release` | `CHANGELOG.md` |
 | `ciTriggerNote` | one sentence on when CI runs, shown in the Phase 2 gate section | omitted |
 | `modes` | subset of `standard`, `quick`, `hotfix`; a mode that is not listed is refused | — |
-| `devWrites` | `push`: quick release pushes its commits to `devBranch` (a PR/MR only if the push is refused) and you reconcile `devBranch` with `mainBranch` yourself. `pr`: nothing is pushed to `devBranch` — quick release's commits go through a `chore/release-vX.Y.Z-changelog` PR/MR, and after ship, quick and hotfix the skill opens (never merges) a `chore/reconcile-main-vX.Y.Z` PR/MR | `push` |
+| `devWrites` | Quick release uses a direct push with a PR/MR fallback in `push` mode and always uses a PR/MR in `pr` mode. You handle synchronization from production to development in both modes. | `push` |
 | `devMergeCommand` | the project's gated merge for PRs/MRs into `devBranch` (e.g. `/git-accept`): the skill opens them but never merges them, tells you to merge with it, and resumes when you run it again; PRs/MRs into `mainBranch` are unaffected | omitted (the skill merges) |
 
 `frontendVersionFile` / `frontendVersionBumpCmd` still work (they mean one `versionFiles` entry) but are deprecated.
@@ -190,23 +190,24 @@ Or just `none` when a reader of the changelog would not care. Categories are Add
 - [ ] Look at: <up to 3 files worth a close read>
 ```
 
-A PR/MR with no usable `## Changelog` section is never dropped silently: `git-release` lists it at the review gate and asks what to do.
+`git-release` writes the changelog without a review prompt. For missing or invalid sections it uses clear `feat` or `fix` titles, reports skipped changes and honors explicit `none`.
 
 **Upgrading from v1.x** (`git-commit` used to write `## [Unreleased]`):
 
 1. Add the template above to each project.
 2. Run `claude plugin update release-kit`.
 3. Entries still under `## [Unreleased]` are folded into the next release automatically.
-4. PRs/MRs merged before the upgrade have no `## Changelog` section, so the first Cut lists them; write entries once, or pick "use the PR/MR titles" at the review gate.
+4. For older PRs/MRs without a Changelog section, check the release summary for inferred and skipped entries.
 5. Cut now requires `main` to be merged into `dev` (`git merge origin/main`), so the changelog on `dev` contains every released version.
 
 ## Safety and recovery
 
-- The skill asks for confirmation right before the merge and the tag — the two steps it cannot undo.
+- Unless you specify a version or bump, breaking changes trigger a major bump, features a minor bump and other changes a patch. Hotfix defaults to patch. The first bump starts from 0.0.0.
+- The skill opens or reuses the production PR/MR automatically, then asks once for approval to merge and tag.
 - It never tags before the merge is verified (`git merge-base --is-ancestor`), never moves or deletes an existing tag, and never bypasses branch protection. If a merge is refused (required checks, approvals) it prints the PR/MR link and stops.
 - A release that stopped halfway (PR merged, tag not pushed) is safe to resume: run `/git-release` and say "resume", or run it again — every irreversible step first checks whether it is already done.
 - Hotfix branches are checked statelessly: any commit shared with the unreleased `devBranch` work stops the release.
-- Quick release is the only workflow that commits to `devBranch` directly; if it is protected, that commit goes through a short-lived PR/MR instead of a direct push. With `devWrites: "pr"` it always does, and the post-release reconcile is a PR/MR too.
+- Quick release is the only workflow that commits to `devBranch` directly; if it is protected, that commit goes through a short-lived PR/MR instead of a direct push. With `devWrites: "pr"` it always does.
 
 ## Assumptions and limits
 
@@ -252,14 +253,14 @@ Manual checklist — run `/git-release` in a scratch repo with a fake `.claude/r
 - [ ] Phase 2 includes the "Reconcile with main" step
 - [ ] Stop the Ship phase after the PR merged (before tagging), run again → it tags without opening a second PR/MR
 - [ ] Hotfix branch cut from `dev` → skill STOPs; cut from `main` → continues
-- [ ] Summary prints the "reconcile dev with main" action for the user
+- [ ] No release mode creates a branch or PR/MR to sync production back into development
 - [ ] `/git-sync` on a `fix/*` branch cut from `release/vX.Y.Z` rebases onto that release branch, not `dev`
 - [ ] `/git-mr` on `dev`, `main`, `release/*`, `hotfix/*` → refuses; on `hotfix/*` it points to `git-release`
 - [ ] `feature/*` cut from `dev` → PR/MR targets `dev`; `fix/*` cut from `release/vX.Y.Z` → targets `release/vX.Y.Z`
 - [ ] `/git-mr` again on a branch that already has a PR/MR → updates the description, no second PR/MR
 - [ ] `prCli: none` → `/git-mr` pushes, prints title and description
 - [ ] Cut while `main` has commits `dev` lacks → stops and asks to merge back
-- [ ] Cut with PRs/MRs that have no `## Changelog` section → they are listed at the review gate, not dropped
+- [ ] Cut with missing Changelog sections → clear feat/fix titles supply entries, ambiguous titles are reported and no approval prompt appears
 - [ ] First Cut with no release tag → asks where to start
 - [ ] Merge a fix PR/MR into `release/vX.Y.Z` after the cut, then Ship → its entry is added and the heading date becomes the ship date
 - [ ] Stop Cut right after the branch is cut, then Ship → the section is built from the cut point, without dev's later PRs/MRs
@@ -268,6 +269,6 @@ Manual checklist — run `/git-release` in a scratch repo with a fake `.claude/r
 - [ ] None of `devWrites`, `devMergeCommand`, `pushAfterRebase`, `prExtraSections`, `branchPrefixes` set → every command behaves as before they existed (apart from `git-commit`'s `fix/`/`chore/` prefix on the integration branch)
 - [ ] `prExtraSections: ["Test plan"]` → `/git-mr` adds `## Test plan` after Review, `None` when nothing applies
 - [ ] `pushAfterRebase: "force-with-lease"` → `/git-sync` on a pushed `feature/*` branch pushes with `--force-with-lease=<branch>:<sha>`; after a teammate's push to it, it does not push
-- [ ] `devWrites: "pr"` + quick release → no push to `dev`; one `chore/release-vX.Y.Z-changelog` PR/MR; after the tag a `chore/reconcile-main-vX.Y.Z` PR/MR is opened, not merged
+- [ ] `devWrites: "pr"` + quick release → one release preparation PR/MR into `dev`, no direct push and no post-tag PR/MR
 - [ ] `devMergeCommand` set → PRs/MRs into `dev` are opened, not merged; the skill names the command and resumes on re-run
 - [ ] `/git-commit <path>` with other files changed (one of them already staged) → only `<path>` is committed, the rest stays as it was
