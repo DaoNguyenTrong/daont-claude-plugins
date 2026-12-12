@@ -2,7 +2,7 @@
 """Validate the marketplace and the release-kit plugin.
 
     python3 scripts/validate.py                # all checks
-    python3 scripts/validate.py --tag v1.2.0   # also require plugin.json version == 1.2.0
+    python3 scripts/validate.py --tag v1.2.0   # also require CHANGELOG.md to contain ## [v1.2.0]
 
 Needs: python3, `pip install jsonschema`, git, bash.
 """
@@ -73,6 +73,13 @@ def git(cwd, *args):
 
 def test_manifests(tag):
     print("manifests")
+    src = Path(__file__).read_text()
+    old_comment = "other plugins version " + "independently"
+    old_if = 'entry["name"] == ' + '"release-kit"'
+    check(old_comment not in src,
+          "validate.py no longer treats repo tags as release-kit's")
+    check(old_if not in src,
+          "validate.py --tag does not special-case release-kit")
     market = load(ROOT / ".claude-plugin" / "marketplace.json")
     for entry in market["plugins"]:
         src = ROOT / entry["source"]
@@ -82,9 +89,26 @@ def test_manifests(tag):
             data = load(manifest)
             check(data["name"] == entry["name"], f"{entry['name']}: plugin.json name matches marketplace")
             check(bool(SEMVER.match(data["version"])), f"{entry['name']}: version {data['version']} is X.Y.Z")
-            # the repo's vX.Y.Z tags are release-kit's; other plugins version independently
-            if tag and entry["name"] == "release-kit":
-                check(data["version"] == tag.lstrip("v"), f"{entry['name']}: version {data['version']} matches tag {tag}")
+
+
+def test_release_tag(tag):
+    print("release tag")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    check(f"## [{tag}]" in changelog, f"CHANGELOG.md has ## [{tag}]")
+
+
+def test_marketplace_versions():
+    print("marketplace versions")
+    cfg = load(ROOT / ".claude" / "release-kit.json")
+    check(cfg.get("versionFiles") == [], "marketplace versionFiles is empty")
+    note = cfg.get("versioningNote", "")
+    check("independent" in note.lower() or "plugin" in note.lower(),
+          "versioningNote describes per-plugin versions")
+    readme = (ROOT / "plugins/release-kit/README.md").read_text(encoding="utf-8")
+    check("plugin.json matches the tag" not in readme,
+          "release-kit README no longer requires plugin.json to match the tag")
+    check("version always matches the tag" not in readme,
+          "release-kit README no longer says the plugin version always matches the tag")
 
 
 def test_schema():
@@ -656,14 +680,17 @@ def test_changelog_ranges():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--tag", help="release tag; plugin.json version must match it")
+    parser.add_argument("--tag", help="release tag; CHANGELOG.md must contain ## [tag]")
     args = parser.parse_args()
 
     test_manifests(args.tag)
+    if args.tag:
+        test_release_tag(args.tag)
     subprocess.run([sys.executable, str(ROOT / "scripts/test_marketplace.py")], check=True)
     subprocess.run([sys.executable, str(ROOT / "scripts/test_context.py")], check=True)
     subprocess.run([sys.executable, str(ROOT / "scripts/test_p2.py")], check=True)
     test_schema()
+    test_marketplace_versions()
     test_plane_schema()
     test_plane_prompts()
     test_plane_templates()

@@ -228,7 +228,7 @@ Or just `none` when a reader of the changelog would not care. Categories are Add
 
 ## Updating
 
-The plugin cache is keyed by the `version` in `plugin.json`. **A change that reaches the production branch without a version bump is never delivered to installed copies.** This repository releases itself with `git-release` (see `.claude/release-kit.json` at the repo root), which bumps `plugin.json` on the release branch before tagging, so the version always matches the tag — `v1.0.0` is the one exception (it still declares `0.1.0`; the next release fixes it).
+The plugin cache is keyed by the `version` in each plugin's `plugin.json`. **A change that reaches the production branch without a version bump for that plugin is never delivered to installed copies.** This repository releases itself with `git-release` (see `.claude/release-kit.json` at the repo root). The git tag is the marketplace release. Each plugin bumps its own `plugin.json` in the same PR that changes that plugin, so users update only the plugins whose versions changed.
 
 ```bash
 # in each consumer project:
@@ -236,7 +236,7 @@ claude plugin update release-kit
 ```
 
 Pin a specific version per project by adding `"ref": "<tag-or-sha>"` to the
-`source` object in that project's `extraKnownMarketplaces`. Pin a tag whose `plugin.json` version matches the tag.
+`source` object in that project's `extraKnownMarketplaces`. A plugin installed from a tag receives the `plugin.json` at that commit.
 
 ## Testing
 
@@ -245,7 +245,7 @@ python3 scripts/validate.py          # needs: pip install jsonschema
 claude plugin validate .             # marketplace + plugin manifests
 ```
 
-`scripts/validate.py` validates the schema and every config example, rejects malformed configs, checks that every `{{key}}` in the skill and every config key in the commands exists in the schema, and runs the hotfix guard, latest-tag and merged-check commands from the prompts against throwaway git repositories. CI runs it on every push and pull request, and on tags it also checks that `plugin.json` matches the tag.
+`scripts/validate.py` validates the schema and every config example, rejects malformed configs, checks that every `{{key}}` in the skill and every config key in the commands exists in the schema, and runs the hotfix guard, latest-tag and merged-check commands from the prompts against throwaway git repositories. CI runs it on every push and pull request, and on tags it also checks that `CHANGELOG.md` contains the tag heading.
 
 Manual checklist — run `/git-release` in a scratch repo with a fake `.claude/release-kit.json`:
 
