@@ -1,0 +1,8 @@
+{
+  "checks": [],
+  "rules": [
+    "Keep command and skill sources under plugins/ and regenerate build/codex instead of editing generated files.",
+    "Preserve command descriptions, skills and required resources in the Codex export.",
+    "Keep Jenkins monitoring read-only and require explicit approval before production merge and tagging."
+  ]
+}
