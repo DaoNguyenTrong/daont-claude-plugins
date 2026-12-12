@@ -24,6 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Automatic pull requests to sync production changes back into development were removed. ([#19](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/19))
 
+### Fixed
+
+- Marketplace releases no longer bump every plugin, so users update only plugins whose versions changed. ([#25](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/25))
+
 ## [v2.2.0] - 2026-12-02
 
 ### Added
