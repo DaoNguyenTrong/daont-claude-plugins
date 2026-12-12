@@ -97,6 +97,20 @@ def test_release_tag(tag):
     check(f"## [{tag}]" in changelog, f"CHANGELOG.md has ## [{tag}]")
 
 
+def test_marketplace_versions():
+    print("marketplace versions")
+    cfg = load(ROOT / ".claude" / "release-kit.json")
+    check(cfg.get("versionFiles") == [], "marketplace versionFiles is empty")
+    note = cfg.get("versioningNote", "")
+    check("independent" in note.lower() or "plugin" in note.lower(),
+          "versioningNote describes per-plugin versions")
+    readme = (ROOT / "plugins/release-kit/README.md").read_text(encoding="utf-8")
+    check("plugin.json matches the tag" not in readme,
+          "release-kit README no longer requires plugin.json to match the tag")
+    check("version always matches the tag" not in readme,
+          "release-kit README no longer says the plugin version always matches the tag")
+
+
 def test_schema():
     print("schema")
     schema = load(SCHEMA)
@@ -676,6 +690,7 @@ def main():
     subprocess.run([sys.executable, str(ROOT / "scripts/test_context.py")], check=True)
     subprocess.run([sys.executable, str(ROOT / "scripts/test_p2.py")], check=True)
     test_schema()
+    test_marketplace_versions()
     test_plane_schema()
     test_plane_prompts()
     test_plane_templates()
