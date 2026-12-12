@@ -11,14 +11,17 @@ Read `.claude/plane-kit.json` first. If it is missing, tell the user to run `/pl
 
 Project: identifier `{{identifier}}`, id `{{projectId}}` (the workspace may hold other projects; never operate on a different one by accident). The code host is `{{host}}`: say "MR" for `gitlab` and "PR" for `github`.
 
+## Project scope
+
+For all Plane commands, verify the connected workspace against `workspaceSlug` and the host against `baseUrl`. Use `project retrieve` with `project_id={{projectId}}` and verify the identifier. Stop on mismatch or unverifiable scope. Scope every project query to that ID, verify returned items belong to it and follow every cursor. Deduplicate by UUID. Report incomplete reads explicitly.
+
 ## Before writing code
 
-1. **Identify the work item** the change belongs to. If the user named one (`{{identifier}}-42`, a title), resolve it with `workitem retrieve_by_identifier` or `workitem list` + `pql`.
-2. If no item was named, look for it — `workitem list` with `pql='assignee = currentUser() AND stateGroup IN openStates()'`, or `workitem search` on keywords from the request — and **confirm the match with the user** before touching it.
-3. If nothing matches, say so and ask. Never create a work item unprompted — deciding parent/child split, estimate, label, cycle and assignee is a bigger decision than the coding task at hand.
-4. Read the item's description and acceptance criteria before coding — they are part of the requirement.
-5. Move it to **`In Progress`** when implementation actually starts (not while still orienting or planning), if `{{agentMaySet}}` allows it (`inProgress` in the list, or `agentMaySet` absent).
-6. Cut the branch as `{{branchPattern}}` (default `{feature,fix,chore}/<identifier-lowercase>-<n>-<slug>`). The commit-msg hook then adds `Refs: {{identifier}}-<n>` to every commit; a commit that belongs to a *different* item gets its own `Refs:` footer written by hand.
+1. Resolve a supplied ID with `workitem retrieve_by_identifier`. Reject another project's prefix. For titles use project-scoped `workitem list` and confirm ambiguous matches. Without an ID or title, list candidates with `pql='assignee = currentUser() AND stateGroup IN openStates()'` and **confirm the match with the user**. If none match, ask. Never create a work item unprompted.
+2. Read the description, acceptance criteria and state. Stop on closed items or unclear requirements. Do not change the assignee.
+3. Run `git worktree list --porcelain`, inspect local branches and query the configured remote heads. Match the exact task token case-insensitively (ACME-4 must not match ACME-42). Count local and tracking copies of the same branch once. Stop on ambiguous matches or failed lookup. Use its existing worktree, otherwise reuse the local branch or track the remote branch under the same name. Never switch a dirty checkout, discard changes or create an extra worktree without consent.
+4. Only when no match exists, branch from the agreed base (default `{{devBranch}}`) using `{{branchPattern}}` (default `{feature,fix,chore}/<identifier-lowercase>-<n>-<slug>`). Record `git config branch.<new-branch>.releaseKitBase <base>` for a new branch. Preserve existing bases. Verify the active branch and path before updating Plane. Keep the hook's `Refs: {{identifier}}-<n>` trailer.
+5. Only when implementation starts and `agentMaySet` permits, move an eligible Backlog or Todo item to `In Progress` using the state rules below. Skip an identical state. Never regress later states unless explicitly reopening returned work. Verify any update with `workitem retrieve`. On failure report the branch and remaining state change, then retry on that branch only.
 
 ## Writing a new work item
 

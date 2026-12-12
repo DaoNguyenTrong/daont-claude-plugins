@@ -274,7 +274,12 @@ def test_plane_prompts():
 
     commands = PLANE / "commands"
     texts = {}
-    for name in ("plane-init", "plane-sync-ci"):
+    workflows = {
+        "plane-today": ("Read only", "currentUser()", "openStates()", "cycle list_workitems"),
+        "plane-start": ("plane-task", "retrieve_by_identifier", "releaseKitBase"),
+        "plane-audit": ("Read only", "cycle list_workitems", "workitem list", "estimate_point", "priority"),
+    }
+    for name in ("plane-init", "plane-sync-ci", *workflows):
         path = commands / f"{name}.md"
         check(path.is_file(), f"commands/{name}.md exists")
         if not path.is_file():
@@ -283,7 +288,12 @@ def test_plane_prompts():
         check(texts[name].startswith("---\ndescription:"), f"{name}.md has description frontmatter")
         for key in re.findall(r"^\| [^|]+ \| `(\w+)` \|", texts[name], flags=re.M):
             check(key in keys, f"{name}.md config key `{key}` is in the schema")
-    if len(texts) == 2:
+    for name, rules in workflows.items():
+        for rule in ("projectId", *rules):
+            check(rule in texts.get(name, ""), f"{name} mentions {rule!r}")
+    for rule in ("git worktree list", "releaseKitBase", "remote", "reuse"):
+        check(rule in skill, f"plane-task branch reuse mentions {rule!r}")
+    if "plane-init" in texts and "plane-sync-ci" in texts:
         everything = skill + "".join(texts.values()) + "".join(
             p.read_text(encoding="utf-8") for p in (PLANE / "templates").rglob("*") if p.is_file() and p.suffix in {".py", ".sh", ".yml"} and "tests" not in p.parts)
         for key in sorted(keys - {"$schema"}):
