@@ -24,6 +24,12 @@
       "source": "./plugins/context-kit",
       "description": "Maintain project architecture and conventions from Git changes, with optional CodeGraph support.",
       "category": "workflow"
+    },
+    {
+      "name": "deploy-kit",
+      "source": "./plugins/deploy-kit",
+      "description": "Read-only Jenkins build monitoring, history and failure analysis.",
+      "category": "workflow"
     }
   ]
 }

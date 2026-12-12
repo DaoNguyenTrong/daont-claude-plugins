@@ -9,7 +9,7 @@ Mỗi phần có thể triển khai và kiểm thử riêng. Hoàn tất P0 trư
 | P0.3 | Sinh marketplace Codex từ nguồn Claude Code | Hai nền tảng có cùng tập lệnh, skill, mô tả và tài nguyên. Cài thử cả hai plugin trong môi trường tạm. |
 | P1.1 | context-kit đọc cấu trúc repo và quy ước, tận dụng CodeGraph khi có | Có thể khởi tạo, cập nhật theo diff và phát hiện tài liệu lỗi thời. Kiểm tra với repo có và không có index. |
 | P1.2 | plane-kit hỗ trợ xem việc hôm nay, bắt đầu task và rà soát sprint | Truy vấn đúng project, phát hiện task thiếu thông tin, tái sử dụng branch và tránh tạo trùng. |
-| P1.3 | deploy-kit tích hợp Jenkins, bắt đầu bằng xem trạng thái và log | Kiểm thử với build thành công, lỗi và timeout trước khi thêm deploy. Chỉ deploy khi được yêu cầu, production cần duyệt. |
+| P1.3 | deploy-kit chỉ đọc Jenkins, theo dõi build, xem lịch sử và phân tích log | Kiểm tra build thành công, lỗi và hết thời gian theo dõi. Không can thiệp vào job ở bất kỳ môi trường nào. |
 | P2.1 | quality-kit dùng quy tắc riêng từng repo cho review và kiểm tra | Chạy đúng kiểm tra bắt buộc, báo lỗi có vị trí và tránh lặp review của Superpowers. |
 | P2.2 | report-kit tổng hợp Git, Plane và Jenkins | Đối chiếu daily và sprint với dữ liệu nguồn, kèm liên kết, chỉ gửi khi được yêu cầu. |
 
