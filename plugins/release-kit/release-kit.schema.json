@@ -62,7 +62,7 @@
       "default": "never"
     },
     "devWrites": {
-      "description": "How git-release changes devBranch. 'push': Quick release pushes its commits to devBranch directly (a PR/MR only when the push is refused as protected), and reconciling devBranch with mainBranch after a release is left to the user. 'pr': nothing is pushed to devBranch — Quick release's commits go through a chore/release-vX.Y.Z-changelog PR/MR, and after Ship, Hotfix and Quick the skill opens (never merges) a chore/reconcile-main-vX.Y.Z PR/MR that merges mainBranch into devBranch.",
+      "description": "How Quick release updates devBranch. 'push' uses a direct push with a PR/MR fallback. 'pr' always uses a preparation PR/MR. The user handles mainBranch to devBranch synchronization in both modes.",
       "enum": ["push", "pr"],
       "default": "push"
     },
