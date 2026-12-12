@@ -1,7 +1,7 @@
 {
   "name": "plane-kit",
-  "version": "0.2.0",
-  "description": "Plane work-item workflow: plane-task skill, /plane-init and /plane-sync-ci commands, and a CI script that syncs MR/PR activity to Plane (GitLab and GitHub).",
+  "version": "0.3.0",
+  "description": "Plan daily work, start tasks, audit sprints and sync GitLab or GitHub activity to Plane.",
   "author": {
     "name": "DaoNguyenTrong",
     "email": "dao12a2@gmail.com"

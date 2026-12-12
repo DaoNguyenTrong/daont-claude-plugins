@@ -16,7 +16,19 @@
     {
       "name": "plane-kit",
       "source": "./plugins/plane-kit",
-      "description": "Plane work-item workflow: plane-task skill, /plane-init and /plane-sync-ci commands, and a CI script that syncs MR/PR activity to Plane (GitLab and GitHub).",
+      "description": "Plan daily work, start tasks, audit sprints and sync GitLab or GitHub activity to Plane.",
+      "category": "workflow"
+    },
+    {
+      "name": "context-kit",
+      "source": "./plugins/context-kit",
+      "description": "Maintain project architecture and conventions from Git changes, with optional CodeGraph support.",
+      "category": "workflow"
+    },
+    {
+      "name": "deploy-kit",
+      "source": "./plugins/deploy-kit",
+      "description": "Read-only Jenkins build monitoring, history and failure analysis.",
       "category": "workflow"
     }
   ]

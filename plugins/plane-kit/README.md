@@ -1,6 +1,6 @@
 # plane-kit
 
-Plane work-item workflow shared across projects: the `plane-task` skill, the `/plane-init` and `/plane-sync-ci` commands, and a CI script (vendored into each repo) that links MRs/PRs to Plane work items.
+Plane work-item workflow shared across projects: the `plane-task` skill, daily planning, task and sprint commands, and a CI script (vendored into each repo) that links MRs/PRs to Plane work items.
 
 ## Install
 
@@ -20,6 +20,12 @@ After every `claude plugin update`, run `/plane-sync-ci` to refresh the files ve
 | `plane-task` | skill | How an agent works with Plane work items: find the item, move it, branch, link MRs/PRs, write items. |
 | `plane-init` | command | Creates `.claude/plane-kit.json`, vendors the CI script, template and hook into the repo. |
 | `plane-sync-ci` | command | Compares vendored files with the plugin's version and updates them after a diff. |
+
+| `plane-today` | command | List my open work, highlighting deadlines and sprint membership. |
+| `plane-start` | command | Resolve a task, reuse its checkout and apply allowed state changes. |
+| `plane-audit` | command | Report sprint data gaps and open work without a cycle. |
+
+Use `/plane-kit:plane-start ACME-42` in Claude Code or `$plane-start ACME-42` in Codex. Use the same prefixes for `plane-today` and `plane-audit`. Both reports are read-only.
 
 ## Configuration
 

@@ -51,6 +51,21 @@ class MarketplaceTests(unittest.TestCase):
                                  *src.glob("templates/plane_sync.py"), *src.glob("templates/*/*.yml")]:
                     self.assertEqual(resource.read_bytes(), (dst / resource.relative_to(src)).read_bytes())
 
+    def test_deploy_read_only(self):
+        commands = ROOT / "plugins/deploy-kit/commands"
+        expected = {
+            "deploy-status": ("getBuild", "building", "result"),
+            "deploy-history": ("getJob", "builds["),
+            "deploy-logs": ("searchBuildLog", "redact", "getTestResults"),
+            "deploy-watch": ("getBuild", "buildNumber", "timeout", "SUCCESS", "FAILURE"),
+        }
+        self.assertEqual({p.stem for p in commands.glob("*.md")}, set(expected))
+        for name, terms in expected.items():
+            prompt = (commands / f"{name}.md").read_text()
+            for term in ("Read only", "jobFullName", "Never modify", *terms):
+                self.assertIn(term, prompt)
+            self.assertNotRegex(prompt, r"triggerBuild|cancelBuild|rebuildBuild|replayBuild|updateBuild|createPipeline|scanMultibranchPipeline")
+
     def test_ship_boundaries(self):
         ship = (ROOT / "plugins/release-kit/commands/git-ship.md").read_text()
         self.assertLess(ship.index("gate.mandatory"), ship.index("run git-commit once"))
