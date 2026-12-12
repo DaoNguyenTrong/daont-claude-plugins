@@ -18,6 +18,12 @@
       "source": "./plugins/plane-kit",
       "description": "Plan daily work, start tasks, audit sprints and sync GitLab or GitHub activity to Plane.",
       "category": "workflow"
+    },
+    {
+      "name": "context-kit",
+      "source": "./plugins/context-kit",
+      "description": "Maintain project architecture and conventions from Git changes, with optional CodeGraph support.",
+      "category": "workflow"
     }
   ]
 }
