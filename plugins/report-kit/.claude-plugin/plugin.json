@@ -1,0 +1,9 @@
+{
+  "name": "report-kit",
+  "version": "0.1.0",
+  "description": "Draft daily, weekly and sprint reports from Git, Plane and read-only Jenkins evidence.",
+  "author": {
+    "name": "DaoNguyenTrong",
+    "email": "dao12a2@gmail.com"
+  }
+}

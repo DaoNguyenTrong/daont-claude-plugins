@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v2.3.0] - 2026-12-12
+
+### Added
+
+- Teams can use git-ship to review changes and open PRs on either platform. ([#20](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/20))
+- Teams can maintain project notes, plan daily tasks, audit sprints and monitor Jenkins builds in read-only mode. ([#21](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/21))
+- Teams can check repository rules and draft daily, weekly and sprint reports from Git, Plane and Jenkins. ([#22](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/22))
+
+### Changed
+
+- New Plane tasks now require a sprint, the current user as assignee, a priority and an AI-assisted effort estimate. ([#18](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/18))
+- git-mr now creates new pull requests without confirmation unless you ask to review the draft first. ([#18](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/18))
+- Releases now select the version and compile the changelog automatically, then request one approval for the production merge and tag. ([#19](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/19))
+
+### Removed
+
+- Automatic pull requests to sync production changes back into development were removed. ([#19](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/19))
+
+### Fixed
+
+- Marketplace releases no longer bump every plugin, so users update only plugins whose versions changed. ([#25](https://github.com/DaoNguyenTrong/daont-claude-plugins/pull/25))
+
 ## [v2.2.0] - 2026-12-02
 
 ### Added
@@ -107,7 +129,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `git-commit` starts a `feature/`, `fix/` or `hotfix/` branch depending on where you are: `dev`/`develop`, `testing`/`staging`, or `main`/`master`.
 - `git-sync` command that pulls the latest changes and rebases the current branch onto its base branch, with stash handling and conflict and divergence warnings.
 
-[Unreleased]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.3.0...HEAD
+[v2.3.0]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.2.0...v2.3.0
 [v2.2.0]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.1.1...v2.2.0
 [v2.1.1]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.1.0...v2.1.1
 [v2.1.0]: https://github.com/DaoNguyenTrong/daont-claude-plugins/compare/v2.0.2...v2.1.0

@@ -2,7 +2,7 @@
 """Validate the marketplace and the release-kit plugin.
 
     python3 scripts/validate.py                # all checks
-    python3 scripts/validate.py --tag v1.2.0   # also require plugin.json version == 1.2.0
+    python3 scripts/validate.py --tag v1.2.0   # also require CHANGELOG.md to contain ## [v1.2.0]
 
 Needs: python3, `pip install jsonschema`, git, bash.
 """
@@ -73,6 +73,13 @@ def git(cwd, *args):
 
 def test_manifests(tag):
     print("manifests")
+    src = Path(__file__).read_text()
+    old_comment = "other plugins version " + "independently"
+    old_if = 'entry["name"] == ' + '"release-kit"'
+    check(old_comment not in src,
+          "validate.py no longer treats repo tags as release-kit's")
+    check(old_if not in src,
+          "validate.py --tag does not special-case release-kit")
     market = load(ROOT / ".claude-plugin" / "marketplace.json")
     for entry in market["plugins"]:
         src = ROOT / entry["source"]
@@ -82,9 +89,26 @@ def test_manifests(tag):
             data = load(manifest)
             check(data["name"] == entry["name"], f"{entry['name']}: plugin.json name matches marketplace")
             check(bool(SEMVER.match(data["version"])), f"{entry['name']}: version {data['version']} is X.Y.Z")
-            # the repo's vX.Y.Z tags are release-kit's; other plugins version independently
-            if tag and entry["name"] == "release-kit":
-                check(data["version"] == tag.lstrip("v"), f"{entry['name']}: version {data['version']} matches tag {tag}")
+
+
+def test_release_tag(tag):
+    print("release tag")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    check(f"## [{tag}]" in changelog, f"CHANGELOG.md has ## [{tag}]")
+
+
+def test_marketplace_versions():
+    print("marketplace versions")
+    cfg = load(ROOT / ".claude" / "release-kit.json")
+    check(cfg.get("versionFiles") == [], "marketplace versionFiles is empty")
+    note = cfg.get("versioningNote", "")
+    check("independent" in note.lower() or "plugin" in note.lower(),
+          "versioningNote describes per-plugin versions")
+    readme = (ROOT / "plugins/release-kit/README.md").read_text(encoding="utf-8")
+    check("plugin.json matches the tag" not in readme,
+          "release-kit README no longer requires plugin.json to match the tag")
+    check("version always matches the tag" not in readme,
+          "release-kit README no longer says the plugin version always matches the tag")
 
 
 def test_schema():
@@ -274,7 +298,12 @@ def test_plane_prompts():
 
     commands = PLANE / "commands"
     texts = {}
-    for name in ("plane-init", "plane-sync-ci"):
+    workflows = {
+        "plane-today": ("Read only", "currentUser()", "openStates()", "cycle list_workitems"),
+        "plane-start": ("plane-task", "retrieve_by_identifier", "releaseKitBase"),
+        "plane-audit": ("Read only", "cycle list_workitems", "workitem list", "estimate_point", "priority"),
+    }
+    for name in ("plane-init", "plane-sync-ci", *workflows):
         path = commands / f"{name}.md"
         check(path.is_file(), f"commands/{name}.md exists")
         if not path.is_file():
@@ -283,7 +312,12 @@ def test_plane_prompts():
         check(texts[name].startswith("---\ndescription:"), f"{name}.md has description frontmatter")
         for key in re.findall(r"^\| [^|]+ \| `(\w+)` \|", texts[name], flags=re.M):
             check(key in keys, f"{name}.md config key `{key}` is in the schema")
-    if len(texts) == 2:
+    for name, rules in workflows.items():
+        for rule in ("projectId", *rules):
+            check(rule in texts.get(name, ""), f"{name} mentions {rule!r}")
+    for rule in ("git worktree list", "releaseKitBase", "remote", "reuse"):
+        check(rule in skill, f"plane-task branch reuse mentions {rule!r}")
+    if "plane-init" in texts and "plane-sync-ci" in texts:
         everything = skill + "".join(texts.values()) + "".join(
             p.read_text(encoding="utf-8") for p in (PLANE / "templates").rglob("*") if p.is_file() and p.suffix in {".py", ".sh", ".yml"} and "tests" not in p.parts)
         for key in sorted(keys - {"$schema"}):
@@ -378,6 +412,13 @@ def test_prompts():
     sync = skill.find("#### 3. Sync `{{changelogPath}}`")
     ship_gate = skill.find("#### 4. Run the gate — mandatory")
     check(0 <= reconcile < sync < ship_gate, "Phase 2 syncs the changelog (step 3) after reconciling with main (step 2) and before the gate (step 4)")
+    check("chore/reconcile-main" not in skill and "Reconcile PR/MR" not in skill,
+          "Release leaves main-to-dev synchronization to the user")
+    for workflow in ("Phase 2: Ship", "Quick Release Workflow", "Hotfix Workflow"):
+        steps = skill.partition("## " + workflow)[2].split("9. Summary", 1)[0]
+        check(0 <= steps.find("6. Open or reuse") < steps.find("7. Approve and merge")
+              < steps.find("*Confirm before shipping*") < steps.find("8. Tag"),
+              f"{workflow} opens the PR/MR before production approval and tags after merge")
     writing = re.search(r"\*\*Writing the section:\*\*[^\n]*", skill)
     check(writing is not None and "already exists" in writing.group(0) and "second heading" in writing.group(0),
           "Collect changelog says what to do when the version section already exists")
@@ -636,29 +677,20 @@ def test_changelog_ranges():
         git(w, "checkout", "-q", "dev"); git(w, "merge", "-q", "--no-edit", "origin/main"); git(w, "push", "-q", "origin", "dev"); git(w, "fetch", "-q", "origin")
         check(bash(sub(ancestor_cmd), w).returncode == 0, "Cut pre-flight passes once dev contains main")
 
-        # devWrites "pr": the Reconcile PR/MR branch, merged as a PR into dev, satisfies the Cut pre-flight
-        pending = extract(skill, "git rev-list --count origin/{{devBranch}}..origin/{{mainBranch}}")
-        cut_branch = extract(skill, "git checkout -b chore/reconcile-main-vX.Y.Z origin/{{devBranch}}")
-        merge_main = extract(skill, "git merge --no-ff origin/{{mainBranch}} -m")
-        check(bash(sub(pending), w).stdout.strip() == "0", "Reconcile PR/MR is skipped when dev already contains main")
-        git(w, "checkout", "-q", "main"); commit("hotfix2"); git(w, "push", "-q", "origin", "main"); git(w, "fetch", "-q", "origin")
-        check(bash(sub(pending), w).stdout.strip() != "0", "Reconcile PR/MR runs when main has commits dev lacks")
-        for cmd in (cut_branch, merge_main):
-            out = bash(sub(cmd), w)
-            check(out.returncode == 0, f"Reconcile PR/MR command runs: {sub(cmd).split('#')[0].strip()}")
-        git(w, "checkout", "-q", "dev"); git(w, "pull", "-q", "--ff-only", "origin", "dev")
-        git(w, "merge", "-q", "--no-ff", "chore/reconcile-main-v1.1.0", "-m", "Merge pull request #99"); git(w, "push", "-q", "origin", "dev")
-        git(w, "fetch", "-q", "origin")
-        check(bash(sub(ancestor_cmd), w).returncode == 0, "Cut pre-flight passes once the Reconcile PR/MR is merged into dev")
-
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--tag", help="release tag; plugin.json version must match it")
+    parser.add_argument("--tag", help="release tag; CHANGELOG.md must contain ## [tag]")
     args = parser.parse_args()
 
     test_manifests(args.tag)
+    if args.tag:
+        test_release_tag(args.tag)
+    subprocess.run([sys.executable, str(ROOT / "scripts/test_marketplace.py")], check=True)
+    subprocess.run([sys.executable, str(ROOT / "scripts/test_context.py")], check=True)
+    subprocess.run([sys.executable, str(ROOT / "scripts/test_p2.py")], check=True)
     test_schema()
+    test_marketplace_versions()
     test_plane_schema()
     test_plane_prompts()
     test_plane_templates()

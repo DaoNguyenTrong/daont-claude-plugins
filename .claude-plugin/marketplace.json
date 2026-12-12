@@ -10,13 +10,37 @@
     {
       "name": "release-kit",
       "source": "./plugins/release-kit",
-      "description": "Release workflow shared across projects: git-release skill (driven by a per-project .claude/release-kit.json), plus git-commit, git-mr and git-sync commands.",
+      "description": "Release workflow shared across projects: git-release skill (driven by a per-project .claude/release-kit.json), plus git-commit, git-mr, git-ship and git-sync commands.",
       "category": "workflow"
     },
     {
       "name": "plane-kit",
       "source": "./plugins/plane-kit",
-      "description": "Plane work-item workflow: plane-task skill, /plane-init and /plane-sync-ci commands, and a CI script that syncs MR/PR activity to Plane (GitLab and GitHub).",
+      "description": "Plan daily work, start tasks, audit sprints and sync GitLab or GitHub activity to Plane.",
+      "category": "workflow"
+    },
+    {
+      "name": "context-kit",
+      "source": "./plugins/context-kit",
+      "description": "Maintain project architecture and conventions from Git changes, with optional CodeGraph support.",
+      "category": "workflow"
+    },
+    {
+      "name": "deploy-kit",
+      "source": "./plugins/deploy-kit",
+      "description": "Read-only Jenkins build monitoring, history and failure analysis.",
+      "category": "workflow"
+    },
+    {
+      "name": "quality-kit",
+      "source": "./plugins/quality-kit",
+      "description": "Check repository rules and mandatory gates, audit architecture and summarize findings.",
+      "category": "workflow"
+    },
+    {
+      "name": "report-kit",
+      "source": "./plugins/report-kit",
+      "description": "Draft daily, weekly and sprint reports from Git, Plane and read-only Jenkins evidence.",
       "category": "workflow"
     }
   ]

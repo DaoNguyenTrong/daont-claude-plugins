@@ -1,0 +1,9 @@
+{
+  "name": "context-kit",
+  "version": "0.1.0",
+  "description": "Maintain project architecture and conventions from Git changes, with optional CodeGraph support.",
+  "author": {
+    "name": "DaoNguyenTrong",
+    "email": "dao12a2@gmail.com"
+  }
+}

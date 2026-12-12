@@ -7,7 +7,14 @@ Release workflow for git projects with an integration branch and a production br
 | `git-release` | skill | Cut a release branch, compile the CHANGELOG from merged PRs/MRs, ship to the production branch, tag. Standard / quick / hotfix, resumable. Driven by a per-project config file. |
 | `git-commit` | command | Branch-safety check (on the integration branch, a `feature/`, `fix/` or `chore/` branch by change type) and grouped conventional commits — of everything, or only the paths you pass. |
 | `git-mr` | command | Push the branch and open a PR/MR with a short description: a summary, the `## Changelog` section the release is built from, and a review checklist ticked only for facts it verified. |
+| `git-ship` | command | Review the current work, run required checks, commit pending changes, push and open a PR/MR. No merge or release. |
 | `git-sync` | command | Fetch, then rebase short-lived branches onto the branch they were cut from and fast-forward long-lived ones; stash/restore, conflict-abort. |
+
+## Ship a change for review
+
+Invoke `/release-kit:git-ship` in Claude Code or `$git-ship` in Codex. This covers all pending work on the branch. For selected paths, use git-commit with paths and then git-mr. With existing commits and a clean worktree, git-ship skips the commit step. Review findings or failed required checks block publication. A production release still requires git-release.
+
+For projects using Superpowers, see the [shared workflow setup](../../README.md#superpowers).
 
 ## Install in a project
 
@@ -31,7 +38,7 @@ Then create `.claude/release-kit.json` (see below) and remove any project-local
 
 Schema: [`release-kit.schema.json`](./release-kit.schema.json). Required: `prCli`, `gate`, `modes`.
 
-`git-release` needs the file and stops without it. `git-commit`, `git-mr` and `git-sync` read it when it exists and fall back to the defaults below when it does not.
+`git-release` needs the file and stops without it. `git-commit`, `git-mr`, `git-ship` and `git-sync` read it when it exists and fall back to the defaults below when it does not.
 
 | Field | Meaning | Default |
 | --- | --- | --- |
@@ -51,7 +58,7 @@ Schema: [`release-kit.schema.json`](./release-kit.schema.json). Required: `prCli
 | `changelogPath` | changelog written by `git-release` | `CHANGELOG.md` |
 | `ciTriggerNote` | one sentence on when CI runs, shown in the Phase 2 gate section | omitted |
 | `modes` | subset of `standard`, `quick`, `hotfix`; a mode that is not listed is refused | — |
-| `devWrites` | `push`: quick release pushes its commits to `devBranch` (a PR/MR only if the push is refused) and you reconcile `devBranch` with `mainBranch` yourself. `pr`: nothing is pushed to `devBranch` — quick release's commits go through a `chore/release-vX.Y.Z-changelog` PR/MR, and after ship, quick and hotfix the skill opens (never merges) a `chore/reconcile-main-vX.Y.Z` PR/MR | `push` |
+| `devWrites` | Quick release uses a direct push with a PR/MR fallback in `push` mode and always uses a PR/MR in `pr` mode. You handle synchronization from production to development in both modes. | `push` |
 | `devMergeCommand` | the project's gated merge for PRs/MRs into `devBranch` (e.g. `/git-accept`): the skill opens them but never merges them, tells you to merge with it, and resumes when you run it again; PRs/MRs into `mainBranch` are unaffected | omitted (the skill merges) |
 
 `frontendVersionFile` / `frontendVersionBumpCmd` still work (they mean one `versionFiles` entry) but are deprecated.
@@ -167,7 +174,7 @@ feature/* or fix/*  --/git-mr-->  PR/MR with a "## Changelog" section  --merge--
 - Fixed: Exports no longer fail for projects with no members.
 ```
 
-Or just `none` when a reader of the changelog would not care. Categories are Added, Changed, Deprecated, Removed, Fixed, Security. A fix for a bug that never shipped in a released version is `none` — readers never saw the bug. `git-mr` drafts the section from your commits and asks before it opens the PR/MR.
+Or just `none` when a reader of the changelog would not care. Categories are Added, Changed, Deprecated, Removed, Fixed, Security. A fix for a bug that never shipped in a released version is `none` — readers never saw the bug. `git-mr` drafts the section from your commits and opens a new PR/MR directly. Updates to an existing PR/MR still require confirmation by default.
 
 **The `## Review` checklist** tells the reviewer what was verified. `git-mr` ticks a box only for a fact it checked in that run — up to date with the base, everything committed, tests passed on this exact commit — and otherwise leaves `[ ]` with the reason. `Breaking change` and `Look at` are always left for the reviewer. The whole description stays within 15 lines; sections a project adds through `prExtraSections` come after Review and do not count toward that cap.
 
@@ -190,23 +197,24 @@ Or just `none` when a reader of the changelog would not care. Categories are Add
 - [ ] Look at: <up to 3 files worth a close read>
 ```
 
-A PR/MR with no usable `## Changelog` section is never dropped silently: `git-release` lists it at the review gate and asks what to do.
+`git-release` writes the changelog without a review prompt. For missing or invalid sections it uses clear `feat` or `fix` titles, reports skipped changes and honors explicit `none`.
 
 **Upgrading from v1.x** (`git-commit` used to write `## [Unreleased]`):
 
 1. Add the template above to each project.
 2. Run `claude plugin update release-kit`.
 3. Entries still under `## [Unreleased]` are folded into the next release automatically.
-4. PRs/MRs merged before the upgrade have no `## Changelog` section, so the first Cut lists them; write entries once, or pick "use the PR/MR titles" at the review gate.
+4. For older PRs/MRs without a Changelog section, check the release summary for inferred and skipped entries.
 5. Cut now requires `main` to be merged into `dev` (`git merge origin/main`), so the changelog on `dev` contains every released version.
 
 ## Safety and recovery
 
-- The skill asks for confirmation right before the merge and the tag — the two steps it cannot undo.
+- Unless you specify a version or bump, breaking changes trigger a major bump, features a minor bump and other changes a patch. Hotfix defaults to patch. The first bump starts from 0.0.0.
+- The skill opens or reuses the production PR/MR automatically, then asks once for approval to merge and tag.
 - It never tags before the merge is verified (`git merge-base --is-ancestor`), never moves or deletes an existing tag, and never bypasses branch protection. If a merge is refused (required checks, approvals) it prints the PR/MR link and stops.
 - A release that stopped halfway (PR merged, tag not pushed) is safe to resume: run `/git-release` and say "resume", or run it again — every irreversible step first checks whether it is already done.
 - Hotfix branches are checked statelessly: any commit shared with the unreleased `devBranch` work stops the release.
-- Quick release is the only workflow that commits to `devBranch` directly; if it is protected, that commit goes through a short-lived PR/MR instead of a direct push. With `devWrites: "pr"` it always does, and the post-release reconcile is a PR/MR too.
+- Quick release is the only workflow that commits to `devBranch` directly; if it is protected, that commit goes through a short-lived PR/MR instead of a direct push. With `devWrites: "pr"` it always does.
 
 ## Assumptions and limits
 
@@ -220,7 +228,7 @@ A PR/MR with no usable `## Changelog` section is never dropped silently: `git-re
 
 ## Updating
 
-The plugin cache is keyed by the `version` in `plugin.json`. **A change that reaches the production branch without a version bump is never delivered to installed copies.** This repository releases itself with `git-release` (see `.claude/release-kit.json` at the repo root), which bumps `plugin.json` on the release branch before tagging, so the version always matches the tag — `v1.0.0` is the one exception (it still declares `0.1.0`; the next release fixes it).
+The plugin cache is keyed by the `version` in each plugin's `plugin.json`. **A change that reaches the production branch without a version bump for that plugin is never delivered to installed copies.** This repository releases itself with `git-release` (see `.claude/release-kit.json` at the repo root). The git tag is the marketplace release. Each plugin bumps its own `plugin.json` in the same PR that changes that plugin, so users update only the plugins whose versions changed.
 
 ```bash
 # in each consumer project:
@@ -228,7 +236,7 @@ claude plugin update release-kit
 ```
 
 Pin a specific version per project by adding `"ref": "<tag-or-sha>"` to the
-`source` object in that project's `extraKnownMarketplaces`. Pin a tag whose `plugin.json` version matches the tag.
+`source` object in that project's `extraKnownMarketplaces`. A plugin installed from a tag receives the `plugin.json` at that commit.
 
 ## Testing
 
@@ -237,7 +245,7 @@ python3 scripts/validate.py          # needs: pip install jsonschema
 claude plugin validate .             # marketplace + plugin manifests
 ```
 
-`scripts/validate.py` validates the schema and every config example, rejects malformed configs, checks that every `{{key}}` in the skill and every config key in the commands exists in the schema, and runs the hotfix guard, latest-tag and merged-check commands from the prompts against throwaway git repositories. CI runs it on every push and pull request, and on tags it also checks that `plugin.json` matches the tag.
+`scripts/validate.py` validates the schema and every config example, rejects malformed configs, checks that every `{{key}}` in the skill and every config key in the commands exists in the schema, and runs the hotfix guard, latest-tag and merged-check commands from the prompts against throwaway git repositories. CI runs it on every push and pull request, and on tags it also checks that `CHANGELOG.md` contains the tag heading.
 
 Manual checklist — run `/git-release` in a scratch repo with a fake `.claude/release-kit.json`:
 
@@ -252,14 +260,14 @@ Manual checklist — run `/git-release` in a scratch repo with a fake `.claude/r
 - [ ] Phase 2 includes the "Reconcile with main" step
 - [ ] Stop the Ship phase after the PR merged (before tagging), run again → it tags without opening a second PR/MR
 - [ ] Hotfix branch cut from `dev` → skill STOPs; cut from `main` → continues
-- [ ] Summary prints the "reconcile dev with main" action for the user
+- [ ] No release mode creates a branch or PR/MR to sync production back into development
 - [ ] `/git-sync` on a `fix/*` branch cut from `release/vX.Y.Z` rebases onto that release branch, not `dev`
 - [ ] `/git-mr` on `dev`, `main`, `release/*`, `hotfix/*` → refuses; on `hotfix/*` it points to `git-release`
 - [ ] `feature/*` cut from `dev` → PR/MR targets `dev`; `fix/*` cut from `release/vX.Y.Z` → targets `release/vX.Y.Z`
 - [ ] `/git-mr` again on a branch that already has a PR/MR → updates the description, no second PR/MR
 - [ ] `prCli: none` → `/git-mr` pushes, prints title and description
 - [ ] Cut while `main` has commits `dev` lacks → stops and asks to merge back
-- [ ] Cut with PRs/MRs that have no `## Changelog` section → they are listed at the review gate, not dropped
+- [ ] Cut with missing Changelog sections → clear feat/fix titles supply entries, ambiguous titles are reported and no approval prompt appears
 - [ ] First Cut with no release tag → asks where to start
 - [ ] Merge a fix PR/MR into `release/vX.Y.Z` after the cut, then Ship → its entry is added and the heading date becomes the ship date
 - [ ] Stop Cut right after the branch is cut, then Ship → the section is built from the cut point, without dev's later PRs/MRs
@@ -268,6 +276,6 @@ Manual checklist — run `/git-release` in a scratch repo with a fake `.claude/r
 - [ ] None of `devWrites`, `devMergeCommand`, `pushAfterRebase`, `prExtraSections`, `branchPrefixes` set → every command behaves as before they existed (apart from `git-commit`'s `fix/`/`chore/` prefix on the integration branch)
 - [ ] `prExtraSections: ["Test plan"]` → `/git-mr` adds `## Test plan` after Review, `None` when nothing applies
 - [ ] `pushAfterRebase: "force-with-lease"` → `/git-sync` on a pushed `feature/*` branch pushes with `--force-with-lease=<branch>:<sha>`; after a teammate's push to it, it does not push
-- [ ] `devWrites: "pr"` + quick release → no push to `dev`; one `chore/release-vX.Y.Z-changelog` PR/MR; after the tag a `chore/reconcile-main-vX.Y.Z` PR/MR is opened, not merged
+- [ ] `devWrites: "pr"` + quick release → one release preparation PR/MR into `dev`, no direct push and no post-tag PR/MR
 - [ ] `devMergeCommand` set → PRs/MRs into `dev` are opened, not merged; the skill names the command and resumes on re-run
 - [ ] `/git-commit <path>` with other files changed (one of them already staged) → only `<path>` is committed, the rest stays as it was

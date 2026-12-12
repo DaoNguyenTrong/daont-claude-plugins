@@ -1,0 +1,9 @@
+{
+  "name": "quality-kit",
+  "version": "0.1.0",
+  "description": "Check repository rules and mandatory gates, audit architecture and summarize findings.",
+  "author": {
+    "name": "DaoNguyenTrong",
+    "email": "dao12a2@gmail.com"
+  }
+}

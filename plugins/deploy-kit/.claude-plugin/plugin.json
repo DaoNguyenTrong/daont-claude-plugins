@@ -1,0 +1,9 @@
+{
+  "name": "deploy-kit",
+  "version": "0.1.0",
+  "description": "Read-only Jenkins build monitoring, history and failure analysis.",
+  "author": {
+    "name": "DaoNguyenTrong",
+    "email": "dao12a2@gmail.com"
+  }
+}

@@ -98,9 +98,11 @@ Language: write every commit message, PR/MR title and description, and changelog
 
 **Changelog section** — what `git-release` reads. One entry per line: `- <Category>: <sentence>`. Categories, in this order: Added, Changed, Deprecated, Removed, Fixed, Security. Write only `none` when a reader would not care: formatting, test-only changes, internal refactors, and a `fix` for a bug that never shipped in a released version. For a `fix`, ask the user once: "Does this bug exist in a released version?" The default is **no** when the target is `release/*` or a QA branch and **yes** when it is the integration branch (yes → `Fixed`, no → `none`). Write for a reader about to upgrade: one plain sentence (~20 words), no first person, no class or endpoint names, no marketing words. `Added` in present tense ("Admins can disable a project to block its chatbot."), `Fixed` as the bug being gone ("X no longer fails when…"), `Changed`/`Removed` in past tense ("Upgraded Postgres to 18").
 
-### 6. Confirm
+### 6. Show the PR/MR details
 
-Print the target branch, the title and the description, and ask once: create (or update) with this, or edit first. Skip the question only if the user's request already said to proceed without asking.
+Print the target branch, title and description. For a new PR/MR, proceed directly to push and creation without asking for confirmation unless the user explicitly requests a review first.
+
+In update mode, ask once whether to update the existing PR/MR or edit the draft first, unless the user already asked to proceed without confirmation.
 
 ### 7. Push
 
