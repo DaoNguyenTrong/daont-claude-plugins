@@ -30,6 +30,12 @@
       "source": "./plugins/deploy-kit",
       "description": "Read-only Jenkins build monitoring, history and failure analysis.",
       "category": "workflow"
+    },
+    {
+      "name": "quality-kit",
+      "source": "./plugins/quality-kit",
+      "description": "Check repository rules and mandatory gates, audit architecture and summarize findings.",
+      "category": "workflow"
     }
   ]
 }

@@ -8,6 +8,7 @@ Personal Claude Code marketplace.
 | [`plane-kit`](./plugins/plane-kit) | Plan daily work, start tasks, audit sprints and sync MR/PR activity to Plane. |
 | [`context-kit`](./plugins/context-kit) | Document architecture and conventions, update from Git changes and check for stale documentation. |
 | [`deploy-kit`](./plugins/deploy-kit) | Read-only Jenkins build monitoring, history and failure analysis. |
+| [`quality-kit`](./plugins/quality-kit) | Check repository rules and mandatory gates, audit architecture and summarize findings. |
 
 ## Use
 
@@ -32,6 +33,7 @@ codex plugin add release-kit@daont-claude-plugins
 codex plugin add plane-kit@daont-claude-plugins
 codex plugin add context-kit@daont-claude-plugins
 codex plugin add deploy-kit@daont-claude-plugins
+codex plugin add quality-kit@daont-claude-plugins
 ```
 
 After pulling changes, rebuild and repeat the plugin add commands. Restart the agent session. Use one installation per marketplace name. Check for older standalone skills under `~/.codex/skills` before switching. The build leaves existing personal skills, plugin settings and caches alone.
