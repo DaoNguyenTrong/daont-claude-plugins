@@ -1,0 +1,5 @@
+---
+description: "Draft a Plane sprint report with Git and Jenkins evidence."
+---
+
+Read the shared instructions and follow **sprint** in this plugin's `workflow.md`. Resolve it relative to this file as `../workflow.md` in Claude Code or `../../workflow.md` in the exported Codex skill. Use its parent directory as PLUGIN_ROOT.
