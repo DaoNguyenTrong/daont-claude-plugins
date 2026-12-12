@@ -22,13 +22,34 @@ Project: identifier `{{identifier}}`, id `{{projectId}}` (the workspace may hold
 
 ## Writing a new work item
 
-Only when the user asks for one. The item is read by the tester and the product owner, not by the next engineer, so write it the way a teammate would explain the job in chat, in `{{language}}`.
+Create an item only when asked. Use this template for Feature, Bug, Improvement and Chore. Write concisely for testers and product owners in `{{language}}` (default Vietnamese). Translate the headings when the project uses another language.
 
-- **Title:** one short phrase naming the outcome or the problem in the user's words.
-- **Description:** plain text, 2–4 short sentences: what is wrong or wanted, and what should be true afterwards. No HTML, no bold labels such as "Cause / Approach / AC", no headings.
-- **Keep out of the description:** class, method, file or property names, the implementation plan, the risk class. Those belong in the commit, the MR/PR and the closing comment. A name is allowed only when the tester must look for exactly that text on screen.
-- **Acceptance points:** add a short list only when there are three or more distinct checks; otherwise fold them into the sentences.
-- **Set only what was asked:** priority and parent only when the user gave one or the parent is obvious; never assignees, labels, estimates or dates unprompted.
+**Title:** `[Module] Nội dung công việc`, e.g. `[Order] Sửa lỗi hiển thị sai tổng tiền`. Use the matching existing Plane label for the task type. Omit the type from the title. If no label clearly matches, leave it unset.
+
+**Description:** Render this structure as HTML in `description_html`, preserving headings, lists and unchecked acceptance criteria.
+
+```markdown
+## Mô tả
+Nêu vấn đề và kết quả mong muốn trong 1–3 câu. Với Bug, thêm bước tái hiện khi cần.
+
+## Điều kiện nghiệm thu
+- [ ] Kết quả mong đợi có thể kiểm chứng.
+```
+
+- Use both sections. Write one checkbox per expected outcome.
+- Keep implementation details out of business tasks. Include technical names only when needed to identify something on screen.
+- Set parent only when supplied or obvious. Set other labels and dates only on request.
+
+### Required fields for every new item
+
+Resolve all four before creation. If any cannot be resolved, stop before creating and ask only for the missing information.
+
+- **Sprint:** Use the cycle the user explicitly requested, otherwise the project's current cycle (`cycle list` with `status=current`). If none or several match, ask which sprint to use.
+- **Assignee:** Always use the authenticated Plane user (`member me`) as the sole assignee.
+- **Priority:** Assess impact and urgency. Use `urgent` for critical incidents requiring immediate action, `high` for major impact or blocked work, `medium` for routine work and `low` for minor, deferrable changes. Never use `none`.
+- **Estimate:** Get the project's active scale with `project_estimate retrieve` and `project_estimate list_points`. Assume efficient AI use for analysis, implementation and test generation. Estimate the remaining effort, including review, test execution, integration and unresolved risks. Choose the smallest existing point that covers that effort, using comparable AI-assisted tasks when available. For small, well-defined changes with quick verification, default to the lowest applicable point.
+
+Pass `assignees`, `priority` and the selected `estimate_point` ID to `workitem create`. Immediately add the new item ID to the resolved cycle with `cycle manage_workitems` (`add_ids`). Verify the fields with `workitem retrieve` and membership with `cycle list_workitems` before reporting success. If assignment or verification fails, report the existing item ID and what remains unresolved. Retry on that item only.
 
 ## Linking the MR/PR to the item
 
