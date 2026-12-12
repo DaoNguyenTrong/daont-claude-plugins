@@ -650,6 +650,7 @@ def main():
     args = parser.parse_args()
 
     test_manifests(args.tag)
+    subprocess.run([sys.executable, str(ROOT / "scripts/test_marketplace.py")], check=True)
     test_schema()
     test_plane_schema()
     test_plane_prompts()
