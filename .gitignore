@@ -4,3 +4,4 @@ plugins/*/**/results/
 .serena
 __pycache__/
 *.pyc
+/build/codex/

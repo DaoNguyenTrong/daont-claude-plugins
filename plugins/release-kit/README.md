@@ -7,7 +7,14 @@ Release workflow for git projects with an integration branch and a production br
 | `git-release` | skill | Cut a release branch, compile the CHANGELOG from merged PRs/MRs, ship to the production branch, tag. Standard / quick / hotfix, resumable. Driven by a per-project config file. |
 | `git-commit` | command | Branch-safety check (on the integration branch, a `feature/`, `fix/` or `chore/` branch by change type) and grouped conventional commits — of everything, or only the paths you pass. |
 | `git-mr` | command | Push the branch and open a PR/MR with a short description: a summary, the `## Changelog` section the release is built from, and a review checklist ticked only for facts it verified. |
+| `git-ship` | command | Review the current work, run required checks, commit pending changes, push and open a PR/MR. No merge or release. |
 | `git-sync` | command | Fetch, then rebase short-lived branches onto the branch they were cut from and fast-forward long-lived ones; stash/restore, conflict-abort. |
+
+## Ship a change for review
+
+Invoke `/release-kit:git-ship` in Claude Code or `$git-ship` in Codex. This covers all pending work on the branch. For selected paths, use git-commit with paths and then git-mr. With existing commits and a clean worktree, git-ship skips the commit step. Review findings or failed required checks block publication. A production release still requires git-release.
+
+For projects using Superpowers, see the [shared workflow setup](../../README.md#superpowers).
 
 ## Install in a project
 
@@ -31,7 +38,7 @@ Then create `.claude/release-kit.json` (see below) and remove any project-local
 
 Schema: [`release-kit.schema.json`](./release-kit.schema.json). Required: `prCli`, `gate`, `modes`.
 
-`git-release` needs the file and stops without it. `git-commit`, `git-mr` and `git-sync` read it when it exists and fall back to the defaults below when it does not.
+`git-release` needs the file and stops without it. `git-commit`, `git-mr`, `git-ship` and `git-sync` read it when it exists and fall back to the defaults below when it does not.
 
 | Field | Meaning | Default |
 | --- | --- | --- |
@@ -167,7 +174,7 @@ feature/* or fix/*  --/git-mr-->  PR/MR with a "## Changelog" section  --merge--
 - Fixed: Exports no longer fail for projects with no members.
 ```
 
-Or just `none` when a reader of the changelog would not care. Categories are Added, Changed, Deprecated, Removed, Fixed, Security. A fix for a bug that never shipped in a released version is `none` — readers never saw the bug. `git-mr` drafts the section from your commits and asks before it opens the PR/MR.
+Or just `none` when a reader of the changelog would not care. Categories are Added, Changed, Deprecated, Removed, Fixed, Security. A fix for a bug that never shipped in a released version is `none` — readers never saw the bug. `git-mr` drafts the section from your commits and opens a new PR/MR directly. Updates to an existing PR/MR still require confirmation by default.
 
 **The `## Review` checklist** tells the reviewer what was verified. `git-mr` ticks a box only for a fact it checked in that run — up to date with the base, everything committed, tests passed on this exact commit — and otherwise leaves `[ ]` with the reason. `Breaking change` and `Look at` are always left for the reviewer. The whole description stays within 15 lines; sections a project adds through `prExtraSections` come after Review and do not count toward that cap.
 
